@@ -40,7 +40,9 @@ import {
   paymentReturnNote,
   mountAccountPortal,
 } from "../dist/ui/index.js";
-import { PORTAL_BOOKING_CSS } from "../dist/ui/styles/index.js";
+import { PORTAL_BOOKING_CSS as BOOKING_ONLY_CSS, PORTAL_DIALOGS_CSS } from "../dist/ui/styles/index.js";
+// WP1 (account-elevation): the dialog rules moved to their own sheet, emitted right after the booking sheet.
+const PORTAL_BOOKING_CSS = BOOKING_ONLY_CSS + "\n" + PORTAL_DIALOGS_CSS;
 
 const H = 3_600_000;
 const NOW = new Date("2026-09-23T10:00:00.000Z");
