@@ -2117,12 +2117,15 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
             if (!box) return;
             box.innerHTML = people.length
               ? `<p class="cw-rs-note">Who would you like to see?</p>` +
+                // WP7: the names sit in their own row box, so the sheet needs no :has() (older Safari).
+                `<div class="cw-rs-staff">` +
                 people
                   .map(
                     (p) =>
                       `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-rs-staff="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button>`,
                   )
-                  .join("")
+                  .join("") +
+                `</div>`
               : `<p class="cw-rs-none__text">No one is listed for this treatment at this hotel. Please call us and we'll place it.</p>`;
           });
           return;

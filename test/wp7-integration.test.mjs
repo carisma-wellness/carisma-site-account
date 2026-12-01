@@ -50,3 +50,22 @@ test("WP7: the package root exports the account's new Circle builders and the Mo
   const names = ["circleRewardsHeroHTML", "circleJourneyHTML", "circleAccountTrackHTML", "journeyFillPct", "rewardProgressPct", "rewardNameText", "rewardMinutesText", "circleRewardCardsHTML", "walletFigures", "walletSummary", "referHeadline", "walletSessionsLeft", "walletGiftCardsHere", "giftRemainingShare", "dateTileParts"];
   for (const n of names) assert.equal(typeof H.kit[n], "function", n);
 });
+
+test("WP7: Bookings with failed reads keeps both section heads (Upcoming and Past), each over its own Try again", async () => {
+  const { mount } = await H.render({ brand: "spa", view: "bookings", state: "error" });
+  const html = mount.innerHTML;
+  assert.match(html, /id="cw-upcoming-title">Upcoming</);
+  assert.match(html, /id="cw-past-title">Past</);
+  assert.equal((html.match(/data-cw-retry/g) || []).length >= 2, true, "precondition: both blocks offer Try again");
+});
+
+test("WP7: the reschedule picker's therapist names sit in their own row box (no :has() needed), hooks unchanged", async () => {
+  const D = await import("./fixtures/account-dialog-states.mjs");
+  const r = await D.renderDialogCell({ brand: "spa", view: "booking:u1", world: "full", state: "dialog-reschedule-staff" });
+  const box = r.mount.querySelector(".cw-rs-staff");
+  assert.ok(box, "the names' row box");
+  assert.match(box.innerHTML, /data-cw-rs-staff="st-maria"[\s\S]*data-cw-rs-staff="st-anna"/);
+  const { PORTAL_DIALOGS_CSS } = await import(new URL("../dist/ui/styles/dialogs.js", import.meta.url).href);
+  assert.ok(PORTAL_DIALOGS_CSS.includes(".cw-rs-staff"), "precondition: the sheet styles the row box");
+  assert.doesNotMatch(PORTAL_DIALOGS_CSS, /:has\(> \[data-cw-rs-staff\]\)/);
+});

@@ -224,9 +224,9 @@ export const PORTAL_DIALOGS_CSS = `
 /* ── Times: pills of the segmented switch's family ───────────────────── */
 .carisma-portal .cw-rs-times { display: grid; gap: 20px; min-height: 104px; align-content: start; }
 .carisma-portal .cw-rs-times > .cw-btn { justify-self: start; }
-/* "Who would you like to see?": the names flow on one line (browser.ts draws them straight into the times box). */
-.carisma-portal .cw-rs-times:has(> [data-cw-rs-staff]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.carisma-portal .cw-rs-times:has(> [data-cw-rs-staff]) > .cw-rs-note { flex: 1 1 100%; margin: 0 0 2px; color: ${A("ink")}; font-size: 15.5px; }
+/* "Who would you like to see?": the question, then the names flowing on one line in their own row box. */
+.carisma-portal .cw-rs-times > .cw-rs-note { margin: 0 0 -8px; color: ${A("ink")}; font-size: 15.5px; }
+.carisma-portal .cw-rs-staff { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .carisma-portal .cw-rs-group { display: grid; gap: 10px; }
 .carisma-portal .cw-rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 10px; }
 .carisma-portal .cw-rs-time {
@@ -366,6 +366,8 @@ export const PORTAL_DIALOGS_CSS = `
 .carisma-portal .cw-cx-summary--ok > .cw-label { color: ${A("ok")}; }
 .carisma-portal .cw-cx-summary--bad { background: ${A("bad-bg")}; box-shadow: inset 0 0 0 1px ${MIX("bad", 14)}; }
 .carisma-portal .cw-cx-summary--bad > .cw-label { color: ${A("bad")}; }
+/* Leave Carisma Circle: the points under the amount speak in the summary's own tone (never the brand colour on rose). */
+.carisma-portal .cw-cx-summary--bad > .cw-circle__points { margin: 0; color: ${A("bad")}; font-size: 15px; }
 .carisma-portal .cw-cx-summary__amount {
   font-family: ${DISPLAY};
   font-weight: 400;
