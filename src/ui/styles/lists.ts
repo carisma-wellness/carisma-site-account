@@ -98,10 +98,12 @@ export const PORTAL_LISTS_CSS = `
 /* ── Overview: the Circle slot (7/12) beside the wallet card (5/12) ────── */
 /* One aligned row: both cards start and end level (the Circle card carries its own head inside, so there is no
    section head above the row to offset against). */
-.carisma-portal .cw-ov-pair { display: flex; gap: 24px; align-items: stretch; }
+.carisma-portal .cw-ov-pair { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
 /* The slot is display:contents (circle.ts): its block is the flex item. Hidden, it takes no room: the card fills the row. */
 .carisma-portal .cw-ov-pair > .cw-circle-slot > * { flex: 7 1 0; min-width: 0; }
 .carisma-portal .cw-ov-pair > .cw-ov-wallet { flex: 5 1 0; min-width: 0; }
+/* Under the minimum age the Circle card is one sentence: it takes its own line, the wallet card the full row under it. */
+.carisma-portal .cw-ov-pair > .cw-circle-slot > .cw-cc-ov--minor { flex: 1 1 100%; }
 
 .carisma-portal .cw-ov-wallet { display: flex; flex-direction: column; }
 .carisma-portal .cw-ov-wallet .cw-big { margin-top: 14px; }

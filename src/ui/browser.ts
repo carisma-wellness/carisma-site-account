@@ -2700,7 +2700,11 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
           if (alive) dlg.close?.();
           circleNow = undefined;
           circleOnce = null;
-          void load(() => announce(mount, "You have left Carisma Circle.", "ok"), true);
+          // The page re-renders shorter (the left state): land on its title, as a move does, never on the footer.
+          void load(() => {
+            announce(mount, "You have left Carisma Circle.", "ok");
+            focusTitle();
+          }, true);
           return;
         }
         if (r.status === 401) {
