@@ -110,7 +110,7 @@ test("R5.4 states: below zero, under 18, paused, birthday credit ending, ready o
   assert.equal(below.affordable, false, "a negative balance is never affordable");
   assert.equal(readingText(below), "70 points come off your next points — never charged");
   assert.equal(actionText(below), "Book a visit");
-  assert.doesNotMatch(circleHeroHTML(below), /ready to use|Use my credit/);
+  assert.doesNotMatch(circleHeroHTML(below), /already in your account|See my Carisma credit/);
   // Under 18: one line, nothing else, on the menu, the overview and the page.
   const minor = readCircleState(MINOR);
   assert.deepEqual(minor, { kind: "minor", minAge: 18 });

@@ -90,13 +90,13 @@ test("NEGATIVE CONTROL: the live answer (and its envelope) builds Maria's model"
   }
 });
 
-test("copy: euro first, the API's level label and sentence, 'ready to use' only when the server says affordable", () => {
+test("copy: euro first, the API's level label and sentence, 'already in your account' only when the server says affordable", () => {
   const m = readCircle(MARIA);
   assert.equal(m.display, "€72.40 · 1,448 points");
   assert.equal(m.level.label, "Level 3 · Ruby");
   assert.equal(m.levelSentence, "€290 more this year to reach Level 4 · Diamond");
-  assert.equal(readingText(m), "ready to use · 1,448 points");
-  assert.equal(readingText(readCircle({ ...MARIA, affordable: false })), "1,448 points", "no affordable → no 'ready to use'");
+  assert.equal(readingText(m), "already in your account · 1,448 points");
+  assert.equal(readingText(readCircle({ ...MARIA, affordable: false })), "1,448 points", "no affordable → no 'already in your account'");
   assert.equal(readingText(readCircle({ ...MARIA, affordable: undefined })), "1,448 points", "a missing flag is never 'ready'");
   assert.equal(endsText(m), "1,448 points end on 17 Nov 2027 unless you visit or use points");
   assert.equal(pointsText(1448), "1,448 points");
@@ -151,10 +151,10 @@ test("the credit moment: earned (member) / received (guest) / paid with points /
   const earned = creditMoment({ earnedCents: 1190, earnedPoints: 238, member: m, hasExcludedLine: false });
   assert.equal(earned.kind, "earned");
   assert.equal(earned.hero, "€72.40");
-  assert.equal(earned.sentence, "You've just received €11.90 in Carisma credit, usable at Carisma Spa. You can use it already.");
+  assert.equal(earned.sentence, "You've just received €11.90 in Carisma credit, usable at Carisma Spa.");
   assert.equal(earned.conditions, "For one whole treatment · Comes off if this booking is cancelled");
   const notYet = creditMoment({ earnedCents: 1190, member: readCircle({ ...MARIA, affordable: false }), hasExcludedLine: false });
-  assert.doesNotMatch(notYet.sentence, /use it already/, "'You can use it already' only when affordable");
+  assert.equal(notYet.sentence, earned.sentence, "CEO 27 Nov 2026: one sentence, affordable or not");
   const guest = creditMoment({ earnedCents: 1545, member: null, brands: THREE_BRANDS, hasExcludedLine: false });
   assert.equal(guest.kind, "received");
   assert.equal(guest.hero, "€15.45");
@@ -190,7 +190,7 @@ test("the header panel: no loyalty (or loyalty off) is the panel it always was; 
   const live = accountPanelHTML(buildPanelModel({ ...base, loyalty: SUMMARY }));
   assert.match(live, /Level 3 · Ruby/);
   assert.match(live, /€72\.40/);
-  assert.match(live, /ready to use · 1,448 points/);
+  assert.match(live, /already in your account · 1,448 points/);
   assert.match(live, /€290 more this year to reach Level 4 · Diamond/);
   // BE-1's built summary has no threshold: the summary-only Card never invents "€0 of €0" (browser.ts adds the
   // caption from /me once the menu opens); a summary that carries it draws it at once.
@@ -201,7 +201,7 @@ test("the header panel: no loyalty (or loyalty off) is the panel it always was; 
   assert.match(accountPanelHTML(buildPanelModel({ ...base, loyalty: SUMMARY_ASKED_LIVE })), /Level 4 · Diamond unlocks 8\.75% back and a second free Spa day every year/);
   assert.match(live, /data-cw-jewel data-gem="ruby"/);
   assert.match(live, /data-cw-jewel data-gem="sapphire" data-p="0\.000"/, "the next stone, beads dark");
-  assert.match(live, /href="\/account\/rewards#rewards">Use my credit</, "ADDENDUM KIT-1: affordable → Use my credit");
+  assert.match(live, /href="\/account\/rewards#rewards">See my Carisma credit</, "ADDENDUM KIT-1: affordable → See my Carisma credit");
   // KIT-1: nothing affordable → "Book a visit" to the brand's booking page, never "View my credit".
   const none = accountPanelHTML(buildPanelModel({ ...base, loyalty: { ...SUMMARY, affordable: false } }), { bookHref: "/book" });
   assert.match(none, /<a class="cc-btn" href="\/book">Book a visit<\/a>/);
@@ -295,7 +295,7 @@ test("Overview: Circle OFF on the server = the slot stays hidden and empty; live
     await settle();
     assert.match(h.mount.innerHTML, /data-cw-circle-slot="home" hidden><\/div>/, `me=${JSON.stringify(me)}`);
     assert.match(h.mount.innerHTML, /data-cw-circle-rail hidden/);
-    assert.doesNotMatch(h.mount.innerHTML, /ready to use|Carisma credit/);
+    assert.doesNotMatch(h.mount.innerHTML, /already in your account|Carisma credit/);
   }
   const live = harness({ me: MARIA });
   mountAccountPortal(live.doc, { view: "home", fetchImpl: live.fetchImpl, navigate: live.navigate, circle: true });
@@ -319,7 +319,7 @@ test("/account/rewards: off or 404 sends the member back to the account; live dr
     mountAccountPortal(h.doc, { view: "rewards", fetchImpl: h.fetchImpl, navigate: h.navigate, circle: true });
     await settle();
     assert.deepEqual(h.navs, ["/account"], `me=${JSON.stringify(me)}`);
-    assert.doesNotMatch(h.mount.innerHTML, /ready to use/);
+    assert.doesNotMatch(h.mount.innerHTML, /already in your account/);
   }
   const notOpted = harness({ me: MARIA, view: "rewards", path: "/account/rewards" });
   mountAccountPortal(notOpted.doc, { view: "rewards", fetchImpl: notOpted.fetchImpl, navigate: notOpted.navigate });

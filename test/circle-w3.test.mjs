@@ -81,7 +81,7 @@ const LEAVE_PREVIEW = {
   warning:
     "If you leave Carisma Circle, your €62.00 of Carisma credit (1,240 points) is forfeited and cannot be restored, even if you rejoin. We stop using your purchase history for the programme.",
 };
-const figure = /€\s?\d|\d[\d,]* points?\b|Golden Hour|Moonlight|ready to use/;
+const figure = /€\s?\d|\d[\d,]* points?\b|Golden Hour|Moonlight|already in your account/;
 
 /* ── Readers ───────────────────────────────────────────────────────────── */
 
@@ -362,7 +362,7 @@ test("leave: confirm sends {confirm:true} once, then the page shows the date and
   assert.equal(h.isOpen(), false);
   assert.match(h.mount.innerHTML, /You left Carisma Circle on 15 November 2026/);
   assert.match(h.mount.innerHTML, /Offers and reminders/, "the opt-out is still there");
-  assert.doesNotMatch(h.mount.innerHTML.replace(REJOIN_NOTE, ""), /€\s?\d|ready to use|Golden Hour/);
+  assert.doesNotMatch(h.mount.innerHTML.replace(REJOIN_NOTE, ""), /€\s?\d|already in your account|Golden Hour/);
   assert.ok(h.toasts.some((t) => /You have left Carisma Circle\./.test(t)));
 });
 

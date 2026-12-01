@@ -174,7 +174,7 @@ test("W-2 Hero + menu Card: the sentence replaces the dated line in its window; 
   strict.match(inWin, /<p class="cc-dated cc-ending"[^>]*>Your €20\.00 birthday credit ends Mon.7.Dec\. Use it on a treatment before then\.<\/p>/);
   strict.doesNotMatch(inWin, /of it until/, "never the same figure twice");
   strict.match(inWin, /<p class="cc-next"[^>]*>€290 more this year to reach Level.4.· Diamond<\/p>/, "hero.next = the gap (CK.hero)");
-  strict.match(inWin, />Use my credit<\/a>/, "hero.btn = Use my credit (CK.hero, the words fixture)");
+  strict.match(inWin, />See my Carisma credit<\/a>/, "hero.btn = See my Carisma credit (CK.hero, the words fixture)");
   const outWin = circleHeroHTML(m, { now: NOV1, bookHref: "/book" });
   strict.match(outWin, /<p class="cc-dated"[^>]*>€20\.00 of it until Mon.7.Dec<\/p>/);
   strict.doesNotMatch(outWin, /birthday credit ends/);
@@ -264,25 +264,25 @@ test("W-4 liftPct (review WEB-3 major #2): a level held over from last year, spe
 
 /* ── W-5: a review hold ─────────────────────────────────────────────────── */
 
-test("W-5 onHold: the hold sentence under the balance on menu, Hero and Credit and rewards; never 'ready to use' or 'Use my credit'", () => {
+test("W-5 onHold: the hold sentence under the balance on menu, Hero and Credit and rewards; never 'already in your account' or 'See my Carisma credit'", () => {
   const held = readCircle({ ...MARIA, onHold: true });
   strict.equal(held.onHold, true);
   strict.equal(readCircle({ ...MARIA, member: { ...MARIA.member, onHold: true } }).onHold, true, "member.onHold too");
   strict.equal(spendable(held), false);
   const hero = circleHeroHTML(held, { bookHref: "/book", now: NOV1 });
   strict.match(hero, new RegExp(`data-cw-circle="on-hold">${ON_HOLD_TEXT}</p>`));
-  strict.doesNotMatch(hero, /ready to use|Use my credit/);
+  strict.doesNotMatch(hero, /already in your account|See my Carisma credit/);
   strict.match(hero, /href="\/book">Book a visit<\/a>/);
   const menu = circlePanelRowHTML(readCircleSummary({ ...SUMMARY_BE4, onHold: true }), { bookHref: "/book", now: NOV1 });
   strict.match(menu, /data-cw-circle="on-hold">Paying with points is on hold while we review your account<\/p>/);
-  strict.doesNotMatch(menu, /ready to use|Use my credit/);
+  strict.doesNotMatch(menu, /already in your account|See my Carisma credit/);
   const view = circleViewHTML({ me: held, activity: null, rewards: null, bookHref: "/book", now: NOV1 });
   strict.match(view, /data-cw-circle="on-hold"/);
-  // Review WEB-3 major #3: the thank-you sentence never says "You can use it already." while on hold.
+  // CEO 27 Nov 2026: the thank-you sentence is the same, held or not: it ends at the brands, no "spend it now" tail.
   const gainHeld = creditMoment({ earnedCents: 1190, earnedPoints: 238, member: held, hasExcludedLine: false });
   strict.equal(gainHeld.kind, "earned");
-  strict.doesNotMatch(gainHeld.sentence, /use it already/);
-  strict.match(creditMoment({ earnedCents: 1190, earnedPoints: 238, member: readCircle(MARIA), hasExcludedLine: false }).sentence, /You can use it already\./);
+  strict.equal(gainHeld.sentence, "You’ve just received €11.90 in Carisma credit, usable at Carisma Spa.");
+  strict.match(creditMoment({ earnedCents: 1190, earnedPoints: 238, member: readCircle(MARIA), hasExcludedLine: false }).sentence, /usable at Carisma Spa\.$/);
   // Minor #9: the menu builder itself leaves out "Yours now" while on hold (not only the host's late fill).
   const items = readCircleRewards(REWARDS);
   strict.doesNotMatch(circlePanelRowHTML(readCircleSummary({ ...SUMMARY_BE4, onHold: true }), { rewards: items, now: NOV1 }), /Yours now/);
@@ -290,8 +290,8 @@ test("W-5 onHold: the hold sentence under the balance on menu, Hero and Credit a
   // Control: no hold → the reading and the action are the affordable ones.
   const free = circleHeroHTML(readCircle(MARIA), { bookHref: "/book", now: NOV1 });
   strict.doesNotMatch(free, /on-hold/);
-  strict.match(free, /ready to use/);
-  strict.match(free, />Use my credit<\/a>/);
+  strict.match(free, /already in your account/);
+  strict.match(free, />See my Carisma credit<\/a>/);
 });
 
 /* ── W-6: the rebook card from BE-4's shape ─────────────────────────────── */

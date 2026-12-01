@@ -47,7 +47,7 @@ const COIN = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
  * `rules.endingSoonDays`, else 14 days) while her birthday credit is the part that ends first, the X5 sentence
  * ("Your €20.00 birthday credit ends Mon 7 Dec. Use it on a treatment before then."); otherwise the dated part
  * ("€20.00 of it until Mon 7 Dec"). Never both: one figure, said once. The Hero's next step and its button stay the
- * design's (`CK.hero`: the gap / a level on its way; "Use my credit" when affordable).
+ * design's (`CK.hero`: the gap / a level on its way; "See my Carisma credit" when affordable).
  */
 export function underBalanceText(m, now = Date.now()) {
     const ending = expiringText(m, now, m.endingSoonDays && m.endingSoonDays > 0 ? m.endingSoonDays : ENDING_SOON_DAYS);
@@ -120,12 +120,12 @@ export function circlePanelRowHTML(s, x = {}) {
         // W-4: the hatched "booked, not yet paid" end, only from the API's own lift.
         pendingSpendCents: s.pendingSpendCents,
     }, { compact: true, unlockLine, poster: x.poster });
-    // ADDENDUM KIT-1: ONE ink pill — "Use my credit" when the server says her balance pays for a featured
+    // ADDENDUM KIT-1: ONE ink pill — "See my Carisma credit" when the server says her balance pays for a featured
     // treatment, else "Book a visit" (never "View my credit"); the rows below the Card reach Credit & rewards.
-    // W-5: a review hold never offers "Use my credit".
+    // W-5: a review hold never offers "See my Carisma credit" (CEO 27 Nov 2026: never a "use" button).
     const use = spendable(s);
     const act = use
-        ? `<a class="cc-btn" href="${CIRCLE_HREF}#rewards">Use my credit</a>`
+        ? `<a class="cc-btn" href="${CIRCLE_HREF}#rewards">See my Carisma credit</a>`
         : `<a class="cc-btn" href="${escapeHtml(x.bookHref || CIRCLE_HREF)}">Book a visit</a>`;
     return (`<div class="carisma-panel__circle cc cc-menu" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="panel" data-cw-jewel-hover>` +
         `<div class="cc-menu__top">` +
@@ -746,7 +746,7 @@ export function creditMoment(input) {
         return {
             kind: "earned",
             hero: creditText(input.member.creditCents),
-            // W-5 (review WEB-3 major #3): "You can use it already." never while a review holds her spending.
+            // CEO 27 Nov 2026: the sentence has no "spend it now" tail (gainText ignores spendable now).
             sentence: gainText(earned, brands, spendable(input.member)),
             conditions: CONDITIONS_EARNED,
             quiet: "",

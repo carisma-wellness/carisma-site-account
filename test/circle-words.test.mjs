@@ -18,7 +18,7 @@
  *
  * Deliberate differences, named (never silently skipped):
  *  - DESIGN_CHECKS: the fixture's own list of places where `kit.js`'s action breaks the design's rule; the kit says
- *    the rule there (affordable → "Use my credit", else "Book a visit"), as the fixture asks a product to.
+ *    the rule there (affordable → "See my Carisma credit", else "Book a visit"), as the fixture asks a product to.
  *  - With every perk live (the unsuffixed keys): the kit leaves early access out of the unlock and benefit lists
  *    (it reaches only offers opened in the account, never the website's offer pages or Klaviyo: RECONCILED Q5, the WEB
  *    review's M15) and says "No deposit on treatments that earn points, when you book by phone, by message or at the desk" for "No deposit to book" (BRIEF D7:

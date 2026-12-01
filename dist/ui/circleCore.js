@@ -18,7 +18,7 @@
  * Words (design system v1 + the Spa rollout's ROUND 2; surfaces R5):
  *  - Euro first, then points ("€72.40 · 1,448 points"); credit two decimals.
  *  - The level is always "Level N · Name", from the API's `label`.
- *  - "ready to use" only when the server's `affordable` is true (BE-2 R2.9).
+ *  - "already in your account" only when the server's `affordable` is true (BE-2 R2.9; CEO 27 Nov 2026 retired the old readiness words).
  *  - Brands are named from `brands[]` (R5.2), never "house".
  *  - Points pay ONE whole treatment at its full price (no part of a bill, no minimum).
  *  - Carisma Medical never shows any of it (`circleAllowedOn`).
@@ -703,15 +703,15 @@ export function withTermsHTML(text, termsHref) {
     return escapeHtml(text) + (t ? `${TERMS_JOIN}${t}` : "");
 }
 /**
- * R5.4: the reading under the balance. Below zero / nothing yet / ready to use / just the points. A review hold
- * (BE-4 `onHold`, W-5) never reads "ready to use": the hold sentence says why.
+ * R5.4: the reading under the balance. Below zero / nothing yet / already in your account / just the points. A review hold
+ * (BE-4 `onHold`, W-5) never reads "already in your account": the hold sentence says why.
  */
 export function readingText(m, rate = "") {
     if (m.belowZero)
         return `${pointsText(Math.abs(m.points))} come off your next points — never charged`;
     if (m.points === 0)
         return rate ? `${rate} back from your first visit` : "Every €1 you pay earns points";
-    return m.affordable && m.onHold !== true ? `ready to use · ${pointsText(m.points)}` : pointsText(m.points);
+    return m.affordable && m.onHold !== true ? `already in your account · ${pointsText(m.points)}` : pointsText(m.points);
 }
 /** The rate a member's level gives (from her perks), e.g. "7.5%". "" when not known. */
 export function memberRate(m) {
@@ -804,11 +804,14 @@ export function minorText(minAge) {
 export function ageLineText(minAge) {
     return minAge ? `Carisma Circle is for people aged ${minAge} and over` : "";
 }
-/** The CEO's sentence for an earned moment (R5.2, R5.4; `CK.S.gainLong`, the curly apostrophe included). */
-export function gainText(earnedCents, brands, affordable) {
+/**
+ * The CEO's sentence for an earned moment (R5.2, R5.4; `CK.S.gainLong`, the curly apostrophe included). CEO 27 Nov 2026:
+ * no "spend it now" tail (credit pays a whole treatment, never part of a bill); `_affordable` is kept so
+ * callers need not change.
+ */
+export function gainText(earnedCents, brands, _affordable) {
     const line = brandsLine(brands);
-    return (`You’ve just received ${creditText(earnedCents)} in Carisma credit${line ? `, usable at ${line}` : ""}.` +
-        (affordable ? " You can use it already." : ""));
+    return (`You’ve just received ${creditText(earnedCents)} in Carisma credit${line ? `, usable at ${line}` : ""}.`);
 }
 /** "€11.90 · 238 points on the way when you pay". */
 export function onTheWayText(cents, points) {
@@ -826,14 +829,14 @@ export function earnsText(cents, points) {
 }
 /**
  * Her balance pays for a featured treatment AND she may spend it now: the server's `affordable`, not below zero, and
- * no review hold (BE-4 `onHold`, W-5). While on hold nothing says "ready to use" or "Use my credit".
+ * no review hold (BE-4 `onHold`, W-5). While on hold nothing says "already in your account" or "See my Carisma credit".
  */
 export function spendable(m) {
     return m.affordable && !m.belowZero && m.onHold !== true;
 }
 /** The ONE action under a Card or Hero. */
 export function actionText(m) {
-    return spendable(m) ? "Use my credit" : "Book a visit";
+    return spendable(m) ? "See my Carisma credit" : "Book a visit";
 }
 /**
  * W-1 (board 02 "Short of her first reward"; `CK.S.first`): what she still needs for her FIRST reward, in cents —
