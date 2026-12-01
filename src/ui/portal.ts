@@ -27,7 +27,7 @@ import {
 import { readActions, statusLabel, type BookingActions } from "./bookingDetail.js";
 import { LATE_WINDOW_SENTENCE } from "./portalActions.js";
 import { eur, plainDate, untilPhrase } from "./money.js";
-import { walletTotal, type WalletModel } from "./records.js";
+import { walletElsewhere, walletTotal, type WalletModel } from "./records.js";
 import { referFamily } from "./refer.js";
 import { euroShort, offerHeadline, readFriendOffer } from "./referral.js";
 import { CIRCLE_HREF, circleAllowedOn } from "./circle.js";
@@ -757,7 +757,15 @@ function walletCardHTML(w: WalletModel | null, siteBrand: string, now: Date): st
       : "",
   ].join("");
   // The hero figure is money: a member holding only sessions has none to show, and "€0.00" above them reads as a loss.
-  const big = f.total > 0 ? bigNumberHTML(eur(f.total), "in balance and gift cards", { col: true }) : "";
+  // A member whose only money is another brand's gift card gets the Wallet page's own pair (records.ts walletHTML):
+  // the figure this site can take, and how much more there is elsewhere. Without it the card was a bare title.
+  const elsewhere = walletElsewhere(w, siteBrand);
+  const money = f.total > 0 || w.credit > 0 || w.giftCards.length > 0;
+  const big =
+    (money ? bigNumberHTML(eur(f.total), "in balance and gift cards", { col: true }) : "") +
+    (elsewhere > 0
+      ? `<p class="cw-fine cw-ov-wallet__elsewhere" ${M}>${escapeHtml(`${eur(elsewhere)} more on gift cards for other Carisma brands`)}</p>`
+      : "");
   const soon = f.soonest
     ? noteHTML(escapeHtml(`Soonest to use: ${eur(f.soonest.amount)} gift card, valid until ${f.soonest.until}.`))
     : "";

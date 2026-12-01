@@ -817,6 +817,8 @@ export const PORTAL_BASE_CSS = `
 .carisma-portal .cw-dl > div:first-child { padding-left: 0; }
 .carisma-portal .cw-dl > div + div { box-shadow: inset 1px 0 0 ${A("hair")}; }
 .carisma-portal .cw-dl dd { margin-top: 8px; font-weight: 500; font-size: 19px; line-height: 1.35; color: ${A("ink")}; overflow-wrap: anywhere; }
+/* Details: name and mobile take what they need, the email takes the rest (a long address broke mid-word in a third). */
+.carisma-portal .cw-details .cw-dl { grid-template-columns: auto auto minmax(0, 1fr); }
 
 /* ── Segmented switch ────────────────────────────────────────────────── */
 .carisma-portal .cw-seg { display: inline-flex; gap: 4px; max-width: 100%; padding: 4px; border-radius: 999px; background: ${A("g1")}; box-shadow: inset 0 0 0 1px ${A("hair")}; }
@@ -1170,6 +1172,7 @@ export const PORTAL_BASE_CSS = `
   .carisma-portal .cw-stat__label { white-space: normal; font-size: 14px; min-height: 36px; }
   .carisma-portal .cw-stat > .cw-num { font-size: 20px; }
   .carisma-portal :is(.cw-dl, .cw-dl--2, .cw-dl--4) { grid-template-columns: minmax(0, 1fr); }
+  .carisma-portal .cw-details .cw-dl { grid-template-columns: minmax(0, 1fr); }
   .carisma-portal :is(.cw-dl, .cw-dl--4) > div { padding: 14px 0; }
   .carisma-portal .cw-dl > div + div { box-shadow: inset 0 1px 0 ${A("hair")}; }
   .carisma-portal .cw-section__head { flex-wrap: wrap; }

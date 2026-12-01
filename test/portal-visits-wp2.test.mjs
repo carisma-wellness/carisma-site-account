@@ -203,3 +203,24 @@ test("Details: the record as a fact grid, masked, with the kit's note", () => {
   assert.match(html, /<dt class="cw-label">Email<\/dt><dd data-clarity-mask="True">j\*\*\*@gmail\.com<\/dd>/);
   assert.match(html, /To change these, ask the team at the desk — this page is your record, not a form\./);
 });
+
+test("gate B: a wallet holding only ANOTHER brand's gift card draws the Wallet page's pair, never a bare title", () => {
+  const w = buildWalletModel({ giftCards: { data: [{ code: "S", balance: 168, brandName: "Carisma Spa", expiresAt: "2027-03-31T00:00:00.000Z" }] } });
+  const m = buildPortalModel(session, "home", { upcomingOverride: { data: [] }, wallet: w, siteBrand: "Carisma Aesthetics", now: NOW });
+  const html = overviewBodyHTML(m);
+  const card = html.slice(html.indexOf('class="cw-card cw-ov-wallet'));
+  assert.match(card, /€0\.00/);
+  assert.match(card, /in balance and gift cards/);
+  assert.match(card, /€168\.00 more on gift cards for other Carisma brands/);
+  // Negative control: on the Spa site the same card is this site's money, so no "elsewhere" line.
+  const spa = overviewBodyHTML(buildPortalModel(session, "home", { upcomingOverride: { data: [] }, wallet: w, siteBrand: "Carisma Spa", now: NOW }));
+  assert.doesNotMatch(spa, /more on gift cards for other Carisma brands/);
+  assert.match(spa, /€168\.00/);
+});
+
+test("gate B: Details gives the email the room left by name and mobile (a long address broke mid-word in a third)", async () => {
+  const { PORTAL_RULES_CSS } = await import("../dist/ui/styles/index.js");
+  assert.match(PORTAL_RULES_CSS, /\.carisma-portal \.cw-details \.cw-dl \{ grid-template-columns: auto auto minmax\(0, 1fr\); \}/);
+  // and on a phone it is one column again (the rule must outrank the desktop one)
+  assert.match(PORTAL_RULES_CSS, /\.carisma-portal \.cw-details \.cw-dl \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+});
