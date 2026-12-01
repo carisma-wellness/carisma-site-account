@@ -56,7 +56,7 @@ export const PORTAL_RECORDS_CSS = `
 .carisma-portal .cw-gift__spacer { flex: 1; }
 .carisma-portal .cw-gift__code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.3;
   letter-spacing: 0.12em;
   color: ${A("ink")};
@@ -100,7 +100,7 @@ export const PORTAL_RECORDS_CSS = `
 /* ── Documents: rows (file tile, name, date · type · kind, View) ─────── */
 .carisma-portal .cw-docrow .cw-doc__title { font: inherit; color: inherit; }
 .carisma-portal .cw-doc__open { white-space: nowrap; }
-.carisma-portal .cw-doc__ext { font-size: 0.95em; }
+.carisma-portal .cw-doc__ext { font-size: 1em; }
 .carisma-portal .cw-doc__desk { font-size: 14px; line-height: 1.4; color: ${A("muted")}; white-space: nowrap; }
 
 /* ── Membership: the card object (the brand's metal) ─────────────────── */
