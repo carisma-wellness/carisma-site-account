@@ -1110,6 +1110,10 @@ function mountAccountPortalOnce(doc, opts) {
         // Live or left, the member has a Credit & rewards page to reach (under the minimum age: the one line only).
         if (circleNow.kind !== "minor")
             qsa(mount, "[data-cw-circle-rail]").forEach((a) => a.removeAttribute?.("hidden"));
+        // The rail row just grew by one tab: on a phone the current tab (Documents, Details) was pushed out of view
+        // (gate C, Aesthetics, 1 Dec 2026). Bring it back and refresh the scroll cue.
+        revealCurrentTab(mount);
+        markTabScroll(mount);
         // KIT-6 strict listing: Overview's Circle block only when every visit listed on the page is marked eligible.
         const listingOk = opts.circleListing !== "strict" || onScreen.filter((c) => c.upcoming).every((c) => c.circleEligible);
         const home = listingOk ? qs(mount, '[data-cw-circle-slot="home"]') : null;
