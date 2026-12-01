@@ -13,7 +13,7 @@ import { PORTAL_TOKENS_CSS, PORTAL_RULES_CSS } from "../dist/ui/styles/index.js"
 const NAMES = [
   "ink", "display", "body", "muted", "brand", "deep", "text", "hair", "field", "ok", "ok-bg", "due", "due-bg", "due-line",
   "bad", "bad-bg", "mark", "jgold", "g0", "g1", "g2", "tint", "tint2", "key", "glow", "shadow", "metal", "metal-hover",
-  "on-metal", "on-metal-shadow", "acc", "case", "track",
+  "on-metal", "on-metal-shadow", "acc", "case", "track", "rose",
 ];
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const declaredIn = (css) => new Set([...strip(css).matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));

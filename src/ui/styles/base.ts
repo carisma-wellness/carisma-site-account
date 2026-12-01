@@ -119,6 +119,7 @@ export const PORTAL_TOKENS_CSS = `
   --cw-acct2-metal-hover: var(--cw-account-accent-fill);
   --cw-acct2-on-metal: var(--cw-account-accent-ink);
   --cw-acct2-on-metal-shadow: none;
+  --cw-acct2-rose: none;
   --cw-acct2-acc: linear-gradient(var(--cw-account-display-ink), var(--cw-account-display-ink));
   --cw-acct2-case: var(--cw-account-display-case);
   --cw-acct2-track: var(--cw-account-display-tracking);
@@ -524,6 +525,20 @@ export const PORTAL_BASE_CSS = `
   background: ${BAND};
   box-shadow: 0 34px 70px -40px ${MIX("shadow-color", 50)}, inset 0 0 0 1px ${MIX("g0", 95)};
 }
+/* The brand's rose, as a faint watermark: the site hands its own file through --cw-acct2-rose (none = no mark). */
+.carisma-portal :is(.cw-hero, .cw-head) { isolation: isolate; }
+.carisma-portal :is(.cw-hero, .cw-head)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -70px;
+  bottom: -110px;
+  width: 320px;
+  height: 320px;
+  background: ${A("rose")} no-repeat center / contain;
+  opacity: 0.06;
+  pointer-events: none;
+}
 .carisma-portal .cw-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -575,6 +590,17 @@ export const PORTAL_BASE_CSS = `
   pointer-events: none;
 }
 .carisma-portal .cw-keepsake > * { position: relative; }
+.carisma-portal .cw-keepsake::after {
+  content: "";
+  position: absolute;
+  right: -36px;
+  bottom: -46px;
+  width: 210px;
+  height: 210px;
+  background: ${A("rose")} no-repeat center / contain;
+  opacity: 0.1;
+  pointer-events: none;
+}
 .carisma-portal .cw-keepsake--card { aspect-ratio: 1.586; }
 
 /* ── Ledger rows ─────────────────────────────────────────────────────── */

@@ -212,6 +212,7 @@ body[data-lab-tokens="lab"] .cw-account-page { background: var(--cw-account-grou
    The sites do not carry these yet, so the lab adds them (off with ?acct2=off to see the kit fallbacks alone).
    Each block is exactly what build/SITE-CSS.md tells the site to paste, plus the wrapper rule (ground + padding). */
 body[data-lab-brand="spa"]:not([data-lab-acct2="off"]) .cw-account-page {
+  --cw-acct2-rose: url("/rose-motif.svg");
   --cw-acct2-ink: #2A2420;
   --cw-acct2-display: #2A2420;
   --cw-acct2-body: #4A433C;
@@ -247,6 +248,7 @@ body[data-lab-brand="spa"]:not([data-lab-acct2="off"]) .cw-account-page {
   --cw-acct2-track: .05em;
 }
 body[data-lab-brand="aesthetics"]:not([data-lab-acct2="off"]) .cw-account-page {
+  --cw-acct2-rose: url("/rose-motif.svg");
   --cw-acct2-ink: #1F3D40;
   --cw-acct2-display: #245052;
   --cw-acct2-body: #3F5557;
@@ -282,6 +284,7 @@ body[data-lab-brand="aesthetics"]:not([data-lab-acct2="off"]) .cw-account-page {
   --cw-acct2-track: .07em;
 }
 body[data-lab-brand="slimming"]:not([data-lab-acct2="off"]) .cw-account-page {
+  --cw-acct2-rose: url("/rose-motif.svg");
   --cw-acct2-ink: #25382B;
   --cw-acct2-display: #3C5A40;
   --cw-acct2-body: #454B43;

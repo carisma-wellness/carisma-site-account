@@ -12,6 +12,8 @@ import { jewelStillHTML, type CircleGemKey } from "./circleMark.js";
 import { iconSVG, type IconName } from "./icons.js";
 
 export const PORTAL_QC = "account-portal-20260917";
+/** The look this build draws (account-elevation, CEO-approved 1 Dec 2026): the marker a live check greps for. */
+export const PORTAL_KIT = "account-elevation-20261201";
 
 const M = 'data-clarity-mask="True"';
 
@@ -182,7 +184,7 @@ export function portalShellHTML(opts: {
       (opts.circleLine ? `<div class="cw-circle-slot" data-cw-circle-slot="greet" hidden></div>` : "") +
       `</header>`;
   return (
-    `<main class="carisma-portal" data-cw-qc="${PORTAL_QC}" data-cw-portal="${escapeHtml(opts.view)}">` +
+    `<main class="carisma-portal" data-cw-qc="${PORTAL_QC}" data-cw-kit="${PORTAL_KIT}" data-cw-portal="${escapeHtml(opts.view)}">` +
     `<div class="cw-shell">` +
     `<aside class="cw-rail">${member}${nav(opts.view, opts.siteBrand, opts.referRail === true, opts.circleRail === true)}<div class="cw-rail__foot">${signOutLinks()}</div></aside>` +
     `<div class="cw-main">` +
