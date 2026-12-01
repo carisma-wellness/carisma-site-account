@@ -41,7 +41,13 @@ export const PORTAL_LISTS_CSS = `
 }
 
 /* ── Overview: the hero band holds the greeting and, beside it, the next visit ── */
-.carisma-portal[data-cw-portal="home"] .cw-hero { grid-template-columns: minmax(0, 1fr) min(404px, 48%); }
+.carisma-portal[data-cw-portal="home"] .cw-hero { grid-template-columns: minmax(0, 1fr) min(404px, 48%); column-gap: 32px; }
+/* The greeting beside the 404 px card: "Good afternoon," (the longest) on line one, her name on line two at 1440
+   (measured: 415-441 px at 40 px against a 393 px column, so three lines). One run of text, never split. */
+.carisma-portal[data-cw-portal="home"] .cw-hero__text > .cw-title {
+  --cw-h-size: clamp(1.8125rem, 0.25rem + 2.3vw, 2.125rem);
+  font-size: clamp(1.8125rem, 0.25rem + 2.3vw, 2.125rem);
+}
 .carisma-portal .cw-hero__text > .cw-circle-slot:not([hidden]) + .cw-pills { margin-top: 12px; }
 
 .carisma-portal .cw-next {
@@ -90,12 +96,12 @@ export const PORTAL_LISTS_CSS = `
 .carisma-portal .cw-ov-start { padding: 34px 28px; background: ${A("g0")}; box-shadow: 0 30px 60px -36px ${MIX("shadow-color", 55)}, inset 0 0 0 1px ${A("hair")}; }
 
 /* ── Overview: the Circle slot (7/12) beside the wallet card (5/12) ────── */
-.carisma-portal .cw-ov-pair { display: flex; gap: 24px; align-items: flex-start; }
+/* One aligned row: both cards start and end level (the Circle card carries its own head inside, so there is no
+   section head above the row to offset against). */
+.carisma-portal .cw-ov-pair { display: flex; gap: 24px; align-items: stretch; }
 /* The slot is display:contents (circle.ts): its block is the flex item. Hidden, it takes no room: the card fills the row. */
 .carisma-portal .cw-ov-pair > .cw-circle-slot > * { flex: 7 1 0; min-width: 0; }
 .carisma-portal .cw-ov-pair > .cw-ov-wallet { flex: 5 1 0; min-width: 0; }
-/* Beside the Circle block, the card starts level with its card (below the Circle section's head). */
-.carisma-portal .cw-ov-pair > .cw-circle-slot:not([hidden]) ~ .cw-ov-wallet { margin-top: 62px; }
 
 .carisma-portal .cw-ov-wallet { display: flex; flex-direction: column; }
 .carisma-portal .cw-ov-wallet .cw-big { margin-top: 14px; }
@@ -170,7 +176,6 @@ export const PORTAL_LISTS_CSS = `
   .carisma-portal .cw-next .cw-actions > .cw-btn { width: 100%; }
   .carisma-portal .cw-ov-start { padding: 28px 20px; }
   .carisma-portal .cw-ov-pair { flex-direction: column; align-items: stretch; gap: 32px; }
-  .carisma-portal .cw-ov-pair > .cw-circle-slot:not([hidden]) ~ .cw-ov-wallet { margin-top: 0; }
   .carisma-portal .cw-ov-refer { padding: 16px 18px; }
   .carisma-portal .cw-ov-refer .cw-row__actions { flex: 1 1 100%; }
 }
