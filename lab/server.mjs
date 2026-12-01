@@ -126,6 +126,7 @@ const VIEWS = [
   ["booking", "Sheet · cancel, points come back", { id: "u1", open: "cancel-points-back" }],
   ["booking", "Sheet · cancel, points lost", { id: "u1", open: "cancel-points-lost" }],
   ["wallet", "Sheet · book a package session", { open: "package-book-review" }],
+  ["wallet", "Sheet · package with treatment + venue choices", { open: "package-book-choices" }],
   ["rewards", "Sheet · leave Carisma Circle", { open: "leave" }],
   ["rewards", "Sheet · leave, preview failed", { open: "leave-failed" }],
   ["rewards", "Sheet · left (toast)", { open: "leave-done" }],
@@ -170,6 +171,8 @@ const OPEN_STEPS = {
   "cancel-points-lost": ['[data-cw-action="cancel"]'],
   "package-book": ['[data-cw-action="package-book"]'],
   "package-book-review": ['[data-cw-action="package-book"]', "[data-cw-rs-time]"],
+  // The second lab package (Coolsculpting x3) covers two treatments at two venues: the choice switches.
+  "package-book-choices": ['[data-cw-action="package-book"][data-cw-package="5c9d3b2f-2222-4333-8444-555566667777"]', "[data-cw-pk-venue]:not([aria-pressed=\"true\"])"],
   leave: ["[data-cw-circle-leave]"],
   "leave-failed": ["[data-cw-circle-leave]"],
   "leave-done": ["[data-cw-circle-leave]", "[data-cw-circle-leave-commit]"],

@@ -224,6 +224,9 @@ export const PORTAL_DIALOGS_CSS = `
 /* ── Times: pills of the segmented switch's family ───────────────────── */
 .carisma-portal .cw-rs-times { display: grid; gap: 20px; min-height: 104px; align-content: start; }
 .carisma-portal .cw-rs-times > .cw-btn { justify-self: start; }
+/* "Who would you like to see?": the names flow on one line (browser.ts draws them straight into the times box). */
+.carisma-portal .cw-rs-times:has(> [data-cw-rs-staff]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.carisma-portal .cw-rs-times:has(> [data-cw-rs-staff]) > .cw-rs-note { flex: 1 1 100%; margin: 0 0 2px; color: ${A("ink")}; font-size: 15.5px; }
 .carisma-portal .cw-rs-group { display: grid; gap: 10px; }
 .carisma-portal .cw-rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 10px; }
 .carisma-portal .cw-rs-time {
