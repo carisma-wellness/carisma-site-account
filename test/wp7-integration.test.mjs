@@ -45,3 +45,8 @@ test("WP7: the hero's level pill and the Wallet's credit card carry the jewel po
     assert.match(slot.innerHTML, /data-cw-jewel/, `${brand}: the wallet card keeps its jewel slot for the live jewel`);
   }
 });
+
+test("WP7: the package root exports the account's new Circle builders and the Money / Overview helpers", () => {
+  const names = ["circleRewardsHeroHTML", "circleJourneyHTML", "circleAccountTrackHTML", "journeyFillPct", "rewardProgressPct", "rewardNameText", "rewardMinutesText", "circleRewardCardsHTML", "walletFigures", "walletSummary", "referHeadline", "walletSessionsLeft", "walletGiftCardsHere", "giftRemainingShare", "dateTileParts"];
+  for (const n of names) assert.equal(typeof H.kit[n], "function", n);
+});

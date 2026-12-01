@@ -159,6 +159,15 @@ export {
   circleLevelColumnHTML,
   circleOverviewMinorHTML,
   circleWalletLineHTML,
+  // account-elevation (1 Dec 2026): the account's Credit & rewards hero, level journey, the Overview card's track,
+  // and the reward cards' helpers (account only; the checkout / thank-you surfaces keep their own builders).
+  circleRewardsHeroHTML,
+  circleJourneyHTML,
+  circleAccountTrackHTML,
+  journeyFillPct,
+  rewardProgressPct,
+  rewardNameText,
+  rewardMinutesText,
   // Circle v2 (ADDENDUM KIT-4): the Circle card in Apple / Google Wallet.
   circleWalletPlatform,
   readCircleWalletAvailability,
@@ -257,7 +266,12 @@ export {
   PORTAL_QC,
   PORTAL_SECTIONS,
   sectionsFor,
+  // account-elevation: the Overview's wallet card sums and its Refer a friend headline.
+  walletFigures,
+  walletSummary,
+  referHeadline,
 } from "./portal.js";
+export { circleRewardCardsHTML } from "./circleFeatured.js";
 export type { PortalModel, PortalView } from "./portal.js";
 
 export { requestsFor, subjectFor, titleFor, ledeFor, bodyFor, bookingIdFromPath } from "./portalData.js";
@@ -338,6 +352,11 @@ export {
   referHTML,
   referShareText,
   referFamily,
+  // account-elevation: the Money sums the Wallet and the Overview share (D6), and the Malta date tile.
+  walletSessionsLeft,
+  walletGiftCardsHere,
+  giftRemainingShare,
+  dateTileParts,
 } from "./records.js";
 export type {
   WalletModel,
