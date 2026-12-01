@@ -95,21 +95,22 @@ function nav(view: PortalView, siteBrand = "", referRail = false, circleRail = f
     groups
       .map(
         (g) =>
-          `<div class="cw-nav__group"><p class="cw-label cw-nav__label" aria-hidden="true">${g}</p>` +
+          // Each row is an <a href> in its own <li> (a Slimming site guard hides `a[href="/account/rewards"]`'s li).
+          `<div class="cw-nav__group"><p class="cw-label cw-nav__label" aria-hidden="true">${g}</p><ul class="cw-nav__list" role="list">` +
           sections.filter((s) => s.group === g)
             .map(
               (s) =>
                 // A Circle row is drawn hidden (except on its own page) and
                 // revealed by browser.ts once the member read says it is live.
-                `<a class="cw-nav__link" href="${s.href}"${current === s.id ? ' aria-current="page"' : ""}` +
+                `<li class="cw-nav__item"><a class="cw-nav__link" href="${s.href}"${current === s.id ? ' aria-current="page"' : ""}` +
                 (s.circle ? ` data-cw-circle-rail${current === s.id ? "" : " hidden"}` : "") +
                 `>${iconSVG(s.icon, 18)}<span class="cw-nav__text">${escapeHtml(s.label)}</span>` +
                 // D5: the "{n} to pay" badge, empty and hidden until browser.ts fills it from one cached read.
                 (s.id === "payments" ? `<span class="cw-nav__badge" data-cw-rail-due hidden></span>` : "") +
-                `</a>`,
+                `</a></li>`,
             )
             .join("") +
-          `</div>`,
+          `</ul></div>`,
       )
       .join("") +
     `</nav>`

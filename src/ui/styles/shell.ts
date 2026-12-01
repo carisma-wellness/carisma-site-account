@@ -54,7 +54,10 @@ export const PORTAL_SHELL_CSS = `
 .carisma-portal .cw-nav { display: flex; flex-direction: column; }
 .carisma-portal .cw-nav__group { display: flex; flex-direction: column; }
 /* A group whose every row is hidden (Rewards before the Circle read answers) draws no orphan label. */
-.carisma-portal .cw-nav__group:not(:has(> .cw-nav__link:not([hidden]))) { display: none; }
+.carisma-portal .cw-nav__group:not(:has(.cw-nav__item:not([hidden]) > .cw-nav__link:not([hidden]))) { display: none; }
+.carisma-portal .cw-nav__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.carisma-portal .cw-nav__item { display: block; margin: 0; padding: 0; }
+.carisma-portal .cw-nav__item[hidden] { display: none; }
 .carisma-portal .cw-nav__label {
   display: block;
   padding: 16px 14px 8px;
@@ -176,7 +179,7 @@ export const PORTAL_SHELL_CSS = `
   .carisma-portal .cw-rail[data-cw-more-start]::before { left: 10px; transform: rotate(135deg); }
   .carisma-portal .cw-nav { scroll-padding: 0 48px; }
   .carisma-portal .cw-nav::-webkit-scrollbar { display: none; }
-  .carisma-portal .cw-nav__group { display: contents; }
+  .carisma-portal :is(.cw-nav__group, .cw-nav__list, .cw-nav__item:not([hidden])) { display: contents; }
   .carisma-portal .cw-nav__link {
     flex: none;
     min-height: 44px;
