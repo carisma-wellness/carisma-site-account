@@ -161,7 +161,7 @@ test("paused with history: the vouchers stay, the share row goes", () => {
   const html = referHTML(buildReferModel(body, AES_SITE));
   assert.match(text(html), /Refer a friend is paused\./);
   assert.match(html, /A7K2MX9QAB/);
-  assert.doesNotMatch(html, /data-cw-refer-share/);
+  assert.doesNotMatch(html, /wa\.me|data-cw-refer-copy/);
   assert.doesNotMatch(html, /cw-refer__code/);
 });
 
@@ -319,47 +319,33 @@ test("Copy puts the value on the clipboard and says so; a refused clipboard says
   });
 });
 
-test("Share opens the share sheet with the link; with no sheet it copies the link instead; closing the sheet is silent", async () => {
+test("More ways to share is gone (CEO 1 Dec 2026): no share-sheet button, and a stale one does nothing; Copy still works", async () => {
+  const html = referHTML(buildReferModel(ME, AES_SITE));
+  assert.doesNotMatch(html, /data-cw-refer-(share|title|text|url)\b/);
+  assert.doesNotMatch(html, /More ways to share/);
   const shared = [];
   const copied = [];
-  const attrs = {
+  const stale = {
     "data-cw-refer-share": "",
     "data-cw-refer-title": "Carisma Aesthetics",
-    "data-cw-refer-text": "Here's €20 off your first visit at Carisma Aesthetics. Use my code 7K2MX9QA when you book.",
-    "data-cw-refer-url": "https://www.carismaaesthetics.com/?ref=7K2MX9QA",
+    "data-cw-refer-text": "Here's €20 off your first visit at Carisma Aesthetics.",
+    "data-cw-refer-url": "https://www.carismaaesthetics.com/r/7K2MX9QA",
   };
   await withNavigator({ share: (d) => (shared.push(d), Promise.resolve()), clipboard: { writeText: (t) => (copied.push(t), Promise.resolve()) } }, async () => {
     const h = harness();
     mountAccountPortal(h.doc, { view: "refer", fetchImpl: h.fetchImpl, navigate() {} });
     await settle();
-    h.click(attrs);
+    h.click(stale);
     await settle();
-    assert.deepEqual(shared, [{ title: "Carisma Aesthetics", text: attrs["data-cw-refer-text"], url: attrs["data-cw-refer-url"] }]);
-    assert.deepEqual(copied, [], "shared, so nothing was copied");
-    assert.equal(h.status.innerHTML, "");
+    assert.deepEqual(shared, [], "no share sheet opens");
+    assert.deepEqual(copied, [], "and nothing is copied in its place");
+    assert.equal(h.status.innerHTML, "", "and nothing is said");
+    // NEGATIVE CONTROL: the same harness still copies the message and says so.
+    h.click({ "data-cw-refer-copy": "the message", "data-cw-refer-done": "Message copied. Paste it anywhere." });
+    await settle();
+    assert.deepEqual(copied, ["the message"]);
+    assert.match(h.status.innerHTML, /Message copied\. Paste it anywhere\./);
   });
-  await withNavigator({ clipboard: { writeText: (t) => (copied.push(t), Promise.resolve()) } }, async () => {
-    const h = harness();
-    mountAccountPortal(h.doc, { view: "refer", fetchImpl: h.fetchImpl, navigate() {} });
-    await settle();
-    h.click(attrs);
-    await settle();
-    assert.deepEqual(copied, [attrs["data-cw-refer-url"]]);
-    assert.match(h.status.innerHTML, /Link copied\. Paste it anywhere to share\./);
-  });
-  await withNavigator(
-    { share: () => Promise.reject(Object.assign(new Error("closed"), { name: "AbortError" })), clipboard: { writeText: (t) => (copied.push(t), Promise.resolve()) } },
-    async () => {
-      const h = harness();
-      mountAccountPortal(h.doc, { view: "refer", fetchImpl: h.fetchImpl, navigate() {} });
-      await settle();
-      const before = copied.length;
-      h.click(attrs);
-      await settle();
-      assert.equal(copied.length, before, "closing the sheet does not copy");
-      assert.equal(h.status.innerHTML, "", "and says nothing");
-    },
-  );
 });
 
 /* ── Contract of 2026-09-24 (backend c8019face): canRefer, no_voucher ─── */
@@ -380,7 +366,7 @@ test("a card without canRefer (an older backend) can refer", () => {
   const m = buildReferModel(ME, AES_SITE);
   assert.equal(m.programme?.canRefer, true);
   assert.equal(m.programme?.referBlockedText, null);
-  assert.match(referHTML(m), /data-cw-refer-share/);
+  assert.match(referHTML(m), /data-cw-refer-way="whatsapp"/);
   // Only an explicit false holds sharing back (control): a stray value does not.
   const odd = structuredClone(ME);
   odd.data.programmes = [{ ...AESTHETICS, canRefer: "no" }];
@@ -393,7 +379,7 @@ test("canRefer false with no reason from the server still says something, never 
   body.data.programmes = [{ ...AESTHETICS, canRefer: false }];
   const html = referHTML(buildReferModel(body, AES_SITE));
   assert.match(html, /<p class="cw-refer__blocked">Your code can&#39;t be shared here yet\.<\/p>/);
-  assert.doesNotMatch(html, /data-cw-refer-share/);
+  assert.doesNotMatch(html, /wa\.me|data-cw-refer-copy/);
 });
 
 
