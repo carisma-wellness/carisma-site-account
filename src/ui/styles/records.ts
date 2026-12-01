@@ -201,6 +201,9 @@ export const PORTAL_RECORDS_CSS = `
 
 /* ── Phones ──────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
+  /* WP7: a row's title link reaches a 44 px tap box on a phone (transparent; no change to the look). */
+  .carisma-portal .cw-ledger__link { position: relative; }
+  .carisma-portal .cw-ledger__link::after { content: ""; position: absolute; inset: -12px -4px; }
   .carisma-portal .cw-rec { gap: 32px; }
   /* Gift cards: a horizontal snap row, the next card peeking. */
   .carisma-portal .cw-gifts {

@@ -108,6 +108,9 @@ export const PORTAL_BOOKING_CSS = `
 @keyframes cw-dock-in { from { transform: translateY(100%); } to { transform: none; } }
 
 @media (max-width: 760px) {
+  /* WP7: "Directions" (36 px) reaches a 44 px tap box on a phone (transparent; no change to the look). */
+  .carisma-portal .cw-bk-where__map { position: relative; }
+  .carisma-portal .cw-bk-where__map::after { content: ""; position: absolute; inset: -4px 0; }
   .carisma-portal .cw-bk { gap: 32px; }
   .carisma-portal .cw-bk-facts dd { font-size: 18px; }
   .carisma-portal .cw-bk-quiet { flex-direction: column; align-items: flex-start; }
