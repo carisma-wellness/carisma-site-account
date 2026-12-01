@@ -15,13 +15,14 @@ import { accountMarkSignedInHTML, accountMarkState, ACCOUNT_MARK_ATTR } from "./
 import { AVATAR_CACHE_KEY, AVATAR_CACHE_TTL_MS, avatarUrlFromSession, sanitizeAvatarUrl } from "./avatar.js";
 import { readInitialsHint, readSignedInHint } from "./hint.js";
 import { buildPanelModel, accountPanelHTML, panelRewardsSubText, PANEL_SESSION_URL, PANEL_SESSION_URL_CIRCLE } from "./panel.js";
-import { CIRCLE_HREF, circleAllowedOn, circleMemberLineHTML, circleWaysCardsHTML, circleActivityRowsHTML, circleNowRowHTML, circleOverviewHTML, circleOverviewLeftHTML, circleOverviewMinorHTML, circleActivityHTML, circleRewardsHTML, circleCardBlockHTML, circleWalletPlatform, nextPerksOf, ownPerksOf, paidLineText, readCircle, readCircleRewards, readCircleWalletAvailability, rejoinNoteText, unlockLineText, unlocksList, circlePrefsHTML, circleWalletLineHTML, leaveSheetBodyHTML, leaveSheetFootHTML, offersErrorText, offersSavedText, readCircleActivity, readCircleLeft, readCirclePrefs, readCircleState, readCircleStatus, readLeavePreview, readRejoined, } from "./circle.js";
+import { CIRCLE_HREF, circleAllowedOn, circleMemberLineHTML, circleWaysCardsHTML, circleActivityRowsHTML, circleNowRowHTML, circleOverviewHTML, circleOverviewLeftHTML, circleOverviewMinorHTML, circleCardBlockHTML, circleWalletPlatform, nextPerksOf, ownPerksOf, paidLineText, readCircle, readCircleRewards, readCircleWalletAvailability, rejoinNoteText, unlockLineText, unlocksList, circlePrefsHTML, circleWalletLineHTML, leaveSheetBodyHTML, leaveSheetFootHTML, offersErrorText, offersSavedText, readCircleActivity, readCircleLeft, readCirclePrefs, readCircleState, readCircleStatus, readLeavePreview, readRejoined, } from "./circle.js";
 import { circleDetailsHTML, profileErrorText, profileSectionHTML, readCircleBirthday, readCircleComfort, readCircleWhatsapp, } from "./circleProfile.js";
 /** How long comfort choices settle before ONE save (a keyboard sweep through a radio group is one change). */
 const COMFORT_SETTLE_MS = 600;
 import { accountPortalHTML, buildPortalModel, errorBlockHTML, greetingFor, portalShellHTML, skeletonHTML, } from "./portal.js";
 import { bodyFor, bookingIdFromPath, ledeFor, requestsFor, subjectFor, titleFor } from "./portalData.js";
-import { bookableTreatments, buildWalletModel, packageActions, venuesFor } from "./records.js";
+import { bookableTreatments, buildStatementModel, buildWalletModel, packageActions, venuesFor } from "./records.js";
+import { railCircleHTML } from "./shell.js";
 import { unwrapEnvelope } from "./appointments.js";
 import { escapeHtml } from "./html.js";
 import { ACCOUNT_BOOKINGS_HREF } from "./panel.js";
@@ -809,6 +810,62 @@ function revealCurrentTab(mount) {
     const delta = cur.getBoundingClientRect().left - navEl.getBoundingClientRect().left - 16;
     navEl.scrollLeft = Math.max(0, (navEl.scrollLeft ?? 0) + delta);
 }
+/* ── D5 (account-elevation, 1 Dec 2026): the rail's "{n} to pay" on Payments ───────────────────────────────── */
+/** Where the count is cached for the tab (the kit's session storage), and for how long. */
+export const RAIL_DUE_CACHE_KEY = "cw-rail-due";
+export const RAIL_DUE_TTL_MS = 60_000;
+const RAIL_DUE_URL = "/api/auth/proxy/client/account/statement";
+/** How many lines the member has to pay, exactly as the Payments page counts them ("To pay", n): 0 when nothing is owed. */
+export function railDueCount(body) {
+    const m = buildStatementModel(body);
+    return m.due.length > 0 && m.totalDue > 0 ? m.due.length : 0;
+}
+/** The badge's words. */
+export function railDueText(n) {
+    return `${n} to pay`;
+}
+/**
+ * The count for the rail badge: from the tab's cache when it is under 60 s old and was written for this member
+ * (`who`, the masked email), else ONE read of the statement the Payments page already uses. Never retried; a failed
+ * read (or a body we cannot read) answers null and writes nothing, so the badge simply stays away.
+ */
+export function readRailDue(o) {
+    const now = o.now ?? Date.now;
+    try {
+        const raw = o.storage?.getItem(RAIL_DUE_CACHE_KEY);
+        if (raw) {
+            const c = JSON.parse(raw);
+            const age = now() - Number(c.at);
+            if (c.who === o.who && Number.isInteger(c.n) && Number(c.n) >= 0 && age >= 0 && age < RAIL_DUE_TTL_MS) {
+                return Promise.resolve(Number(c.n));
+            }
+        }
+    }
+    catch {
+        /* unreadable cache: read once */
+    }
+    return o
+        .fetchImpl(RAIL_DUE_URL, { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((body) => {
+        const n = railDueCount(body);
+        try {
+            o.storage?.setItem(RAIL_DUE_CACHE_KEY, JSON.stringify({ n, at: now(), who: o.who }));
+        }
+        catch {
+            /* private mode: the next page reads again */
+        }
+        return n;
+    }, () => null);
+}
+/** Write the badge into a painted shell: the words when n > 0, otherwise left empty and hidden. */
+export function fillRailDue(mount, n) {
+    const el = qs(mount, "[data-cw-rail-due]");
+    if (!el || !n || n <= 0)
+        return;
+    el.innerHTML = escapeHtml(railDueText(n));
+    el.removeAttribute?.("hidden");
+}
 /**
  * QC-CEO-1126 UX-15: the phone's tab row says it scrolls. The rail carries `data-cw-more-start` /
  * `data-cw-more-end` while there are tabs off either edge; the styles fade that edge and show a
@@ -849,22 +906,6 @@ function clipboardWrite(text) {
     }
     catch {
         return Promise.resolve(false);
-    }
-}
-/** The phone's share sheet. "unavailable" when there is none, so the caller can copy instead. */
-function nativeShare(data) {
-    const nav = globalThis.navigator;
-    if (!nav || typeof nav.share !== "function")
-        return Promise.resolve("unavailable");
-    try {
-        if (typeof nav.canShare === "function" && !nav.canShare(data))
-            return Promise.resolve("unavailable");
-        return nav.share(data).then(() => "shared", 
-        // Closing the sheet is the member's choice, not a failure to report.
-        (e) => (e?.name === "AbortError" ? "cancelled" : "unavailable"));
-    }
-    catch {
-        return Promise.resolve("unavailable");
     }
 }
 /** Hand a file to the member: a Blob URL and a download link, clicked once. */
@@ -982,6 +1023,9 @@ function mountAccountPortalOnce(doc, opts) {
         circleRail,
         circleOverview: places.overview,
         circleRewardsRail: places.rewards,
+        // Overview's Refer a friend row reads its headline from the mount's own figures ("Give €20. Get up to €100.").
+        referLadder: opts.referLadder ?? null,
+        referFriendOffer: opts.referFriendOffer ?? null,
     };
     /** Every shell this mount paints knows the site, so the rail shows only this site's sections. */
     const shellHTML = (o) => portalShellHTML({ siteBrand, referRail, circleRail: circleRewards, ...o });
@@ -1058,30 +1102,8 @@ function mountAccountPortalOnce(doc, opts) {
     let circleNow = circleRail ? undefined : null;
     /** "Offers and reminders" as the server last answered it (Credit & rewards only). */
     let prefsNow = null;
-    /** Overview's reward cards and three activity rows, read once per mount after the member read says live. */
-    let overviewExtrasOnce = null;
-    const fillOverviewExtras = (model) => {
-        if (!fetchImpl)
-            return;
-        overviewExtrasOnce ??= Promise.all([
-            readJsonOrNull(fetchImpl, "/api/auth/proxy/client/loyalty/rewards"),
-            readJsonOrNull(fetchImpl, "/api/auth/proxy/client/loyalty/activity?limit=3"),
-        ]).then(([rewards, activity]) => ({ rewards, activity }));
-        void overviewExtrasOnce.then(({ rewards, activity }) => {
-            const r = qs(mount, '[data-cw-circle-slot="ov-rewards"]');
-            if (r && !r.innerHTML) {
-                r.innerHTML = circleRewardsHTML(readCircleRewards(rewards), model.points, {
-                    art: opts.circleArt,
-                    photo: opts.circleRewardPhoto,
-                    pointsPerEuro: model.pointsPerEuro,
-                });
-            }
-            const a = qs(mount, '[data-cw-circle-slot="ov-activity"]');
-            if (a && !a.innerHTML) {
-                a.innerHTML = circleActivityHTML(model, readCircleActivity(activity, model.pointsPerEuro), { limit: 3, moreHref: CIRCLE_HREF });
-            }
-        });
-    };
+    // account-elevation (WP7): the Overview's reward cards, activity rows and ways to earn moved to Credit & rewards, so
+    // the Overview no longer reads /loyalty/rewards, /loyalty/activity or the public status for slots it does not draw.
     const fillCircle = () => {
         if (!circleNow)
             return;
@@ -1095,11 +1117,17 @@ function mountAccountPortalOnce(doc, opts) {
         const liveModel = circleNow.kind === "live" ? circleNow.model : null;
         const greet = listingOk && liveModel ? qs(mount, '[data-cw-circle-slot="greet"]') : null;
         if (greet && liveModel && !greet.innerHTML) {
-            const line = circleMemberLineHTML(liveModel);
+            const line = circleMemberLineHTML(liveModel, opts.circlePoster ?? null);
             if (line) {
                 greet.innerHTML = line;
                 greet.removeAttribute?.("hidden");
             }
+        }
+        // account-elevation: her still jewel and level in the rail's member block (same read, same gate as the greet line).
+        const rail = listingOk && liveModel ? qs(mount, '[data-cw-circle-slot="rail"]') : null;
+        if (rail && liveModel && !rail.innerHTML) {
+            rail.innerHTML = railCircleHTML(liveModel.level, opts.circlePoster ?? null);
+            rail.removeAttribute?.("hidden");
         }
         if (home && !home.innerHTML) {
             // A member who left sees the date and Rejoin, never a figure; a minor sees one line.
@@ -1120,25 +1148,18 @@ function mountAccountPortalOnce(doc, opts) {
             if (circleNow.kind === "live") {
                 // Filed under the portal mount: paint() and openPanel() free them before the next innerHTML.
                 hydrateHere(home);
-                fillOverviewExtras(circleNow.model);
                 bindCircleInstagram(doc, fetchImpl);
                 bindCircleCopy(doc);
-                // KIT-2: the "Spa products" card waits for the public status's retail boost (never a typed 50%).
-                const model = circleNow.model;
-                void readHostStatus(opts).then((st) => {
-                    const earn = qs(mount, '[data-cw-circle-slot="ov-earn"]');
-                    if (!st || !(st.retailBoostPct > 0) || !earn || !current())
-                        return;
-                    earn.innerHTML = circleWaysCardsHTML(model, { retailBoostPct: st.retailBoostPct });
-                });
             }
         }
         if (circleNow.kind !== "live")
             return;
         const wallet = qs(mount, '[data-cw-circle-slot="wallet"]');
         if (wallet && !wallet.innerHTML) {
-            wallet.innerHTML = circleWalletLineHTML(circleNow.model);
+            wallet.innerHTML = circleWalletLineHTML(circleNow.model, { poster: opts.circlePoster ?? null });
             wallet.removeAttribute?.("hidden");
+            // The wallet card's jewel turns live like the Overview's (filed under the portal mount, freed on repaint).
+            hydrateHere(wallet);
         }
     };
     /** A box on for some brands only is drawn ticked AND indeterminate (a property, not an attribute). */
@@ -1237,12 +1258,25 @@ function mountAccountPortalOnce(doc, opts) {
     };
     /** The line for the booking on screen, as of NOW (a "come back" verdict never outlives its deadline). */
     const pointsLineFor = (read, id) => read === "failed" ? { ...POINTS_CANCEL_NOT_READ, lines: [] } : pointsCancelLine(read, id, Date.now());
+    /** D5: one cached statement read per mount for the rail badge (not on Payments itself, which reads it anyway). */
+    let railDueOnce = null;
+    const fillRailDueHere = () => {
+        const who = identity.emailMasked || identity.memberName;
+        if (!fetchImpl || view === "payments" || !who)
+            return;
+        railDueOnce ??= readRailDue({ fetchImpl, storage: opts.storage, who });
+        void railDueOnce.then((n) => {
+            if (current())
+                fillRailDue(mount, n);
+        });
+    };
     const paint = (html) => {
         disposeCircleJewels(mount);
         mount.innerHTML = html;
         revealCurrentTab(mount);
         markTabScroll(mount);
         fillCircle();
+        fillRailDueHere();
         markMixed();
         // The Credit & rewards page draws its own jewels (Hero, track, ladder) and its Instagram rows.
         if (view === "rewards" && circleNow && circleNow.kind === "live") {
@@ -1679,9 +1713,12 @@ function mountAccountPortalOnce(doc, opts) {
                             return;
                         box.innerHTML = people.length
                             ? `<p class="cw-rs-note">Who would you like to see?</p>` +
+                                // WP7: the names sit in their own row box, so the sheet needs no :has() (older Safari).
+                                `<div class="cw-rs-staff">` +
                                 people
                                     .map((p) => `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-rs-staff="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button>`)
-                                    .join("")
+                                    .join("") +
+                                `</div>`
                             : `<p class="cw-rs-none__text">No one is listed for this treatment at this hotel. Please call us and we'll place it.</p>`;
                     });
                     return;
@@ -2275,7 +2312,11 @@ function mountAccountPortalOnce(doc, opts) {
                         dlg.close?.();
                     circleNow = undefined;
                     circleOnce = null;
-                    void load(() => announce(mount, "You have left Carisma Circle.", "ok"), true);
+                    // The page re-renders shorter (the left state): land on its title, as a move does, never on the footer.
+                    void load(() => {
+                        announce(mount, "You have left Carisma Circle.", "ok");
+                        focusTitle();
+                    }, true);
                     return;
                 }
                 if (r.status === 401) {
@@ -2525,9 +2566,9 @@ function mountAccountPortalOnce(doc, opts) {
                     announce(mount, GENERIC_FAILURE, "bad");
                 return;
             }
-            // Refer a friend: Copy puts the link or code on the clipboard; Share opens
-            // the phone's share sheet, and where there is none (most desktops) copies
-            // the link instead, so the button never does nothing.
+            // Refer a friend: Copy puts the link or the message on the clipboard and
+            // says so. (The share-sheet button went with "More ways to share", CEO
+            // 1 Dec 2026; WhatsApp is a plain wa.me link.)
             // The brand switch (Spa · Aesthetics · Slimming): one panel shows, the tabs say which.
             const tab = closestOf(t, "[data-cw-refer-tab]");
             if (tab) {
@@ -2550,22 +2591,6 @@ function mountAccountPortalOnce(doc, opts) {
                 const value = copyBtn.getAttribute("data-cw-refer-copy") || "";
                 const done = copyBtn.getAttribute("data-cw-refer-done") || "Copied.";
                 void clipboardWrite(value).then((ok) => announce(mount, ok ? done : `Couldn't copy it. Select it here instead: ${value}`, ok ? "ok" : "bad"));
-                return;
-            }
-            const shareBtn = closestOf(t, "[data-cw-refer-share]");
-            if (shareBtn) {
-                ev.preventDefault?.();
-                const url = shareBtn.getAttribute("data-cw-refer-url") || "";
-                const text = shareBtn.getAttribute("data-cw-refer-text") || "";
-                const title = shareBtn.getAttribute("data-cw-refer-title") || "";
-                void nativeShare(url ? { title, text, url } : { title, text }).then((outcome) => {
-                    if (outcome !== "unavailable")
-                        return;
-                    const fallback = url || text;
-                    void clipboardWrite(fallback).then((ok) => announce(mount, ok
-                        ? `${url ? "Link" : "Message"} copied. Paste it anywhere to share.`
-                        : `Couldn't open sharing. Select it here instead: ${fallback}`, ok ? "ok" : "bad"));
-                });
                 return;
             }
             if (circleRail) {
@@ -2885,8 +2910,8 @@ function confirmPause(mount, opener, onConfirm) {
     host.insertAdjacentHTML?.("beforeend", dialogFrameHTML({
         kind: "cancel",
         title: "Pause your membership?",
-        body: `<p class="cw-cx-summary">Your membership stays yours, and you can resume it any time from this page.</p>`,
-        foot: `<div class="cw-rs-review__actions">` +
+        body: `<div class="cw-cx-summary cw-pause__summary"><p class="cw-cx-line">Your membership stays yours, and you can resume it any time from this page.</p></div>`,
+        foot: `<div class="cw-cx-actions cw-pause__actions">` +
             `<button type="button" class="cw-btn cw-btn--primary" data-cw-dialog-close data-cw-pause-keep>Keep my membership</button>` +
             `<button type="button" class="cw-btn cw-btn--secondary" data-cw-pause-confirm>Pause membership</button>` +
             `</div>`,

@@ -6,7 +6,7 @@ export { asGemKey, circleMarkSVG, jewelSlotHTML, jewelStillHTML, LIVE_JEWEL_FROM
 export { benefitsList, circleTrackHTML, liftPct, nextPerksOf, ownPerksOf, paidLineText, unlockLineText, unlocksList, type TrackInput, type TrackOptions, } from "./circleTrack.js";
 export { actionValueText, circleWaysCardsHTML, circleWaysHTML, instagramLinkHTML, waysSummaryText } from "./circleWays.js";
 export { circlePerksHTML, readCirclePerks, spaDaysText, type CirclePerks, type CirclePerkUpcoming } from "./circlePerks.js";
-export { circleNowRowHTML, circleRewardsHTML, REWARDS_FOOT, nextRewardText, readCircleRewards, rewardGroups, rewardPriceText, rewardTitle, type CircleReward, type CircleRewardArt, type CircleRewardPhoto, } from "./circleFeatured.js";
+export { circleNowRowHTML, circleRewardCardsHTML, circleRewardsHTML, REWARDS_FOOT, rewardMinutesText, rewardNameText, rewardProgressPct, nextRewardText, readCircleRewards, rewardGroups, rewardPriceText, rewardTitle, type CircleReward, type CircleRewardArt, type CircleRewardPhoto, } from "./circleFeatured.js";
 /** Same literal as panel.ts ACCOUNT_DETAILS_HREF (not imported: panel.ts imports this module). */
 export declare const REJOIN_LABEL = "Rejoin Carisma Circle";
 /**
@@ -89,7 +89,7 @@ export declare function circlePanelMinorHTML(minor: {
 export declare function circlePanelStateHTML(st: CircleSummaryState | null, x?: PanelCircleExtras): string;
 /** "You left Carisma Circle on 14 November 2026" (Malta date; no date when the server gave none). */
 export declare function leftText(l: CircleLeftModel): string;
-/** The Overview card for a member who left. "" when null. */
+/** The Overview card for a member who left: the same head as the live card, the date and Rejoin. "" when null. */
 export declare function circleOverviewLeftHTML(l: CircleLeftModel | null, firstLevelLabel?: string): string;
 /** R5.4 on the account: one line, nothing else. */
 export declare function circleOverviewMinorHTML(minor: {
@@ -107,7 +107,13 @@ export declare function circleOnItsWayText(m: {
  * API's `member.since` (BE-e; absent → left out), the number only when she has one. "" for null.
  */
 export declare function circleMemberLineText(m: CircleModel | null): string;
-export declare function circleMemberLineHTML(m: CircleModel | null): string;
+/**
+ * The Overview hero's fact pills (account-elevation WP4, the approved canvas's `facts`): her small still jewel +
+ * "Level 3 · Ruby", "Member since 2024", and her member number (a link to Credit & rewards, where the number lives).
+ * The same words as `circleMemberLineText`, one pill each. `poster` = the site's still (`opts.circlePoster`); without
+ * it the flat mark. "" for null.
+ */
+export declare function circleMemberLineHTML(m: CircleModel | null, poster?: ((gem: string, kind: "small" | "full" | "icon") => string) | null): string;
 /**
  * The Hero: jewel 240, level, balance, reading, what ends first, ONE next step,
  * ONE action, conditions. `say` replaces the next step (the thank-you page's
@@ -140,6 +146,10 @@ export declare function readCircleActivity(body: unknown, pointsPerEuro?: number
     items: CircleActivityItem[];
     nextCursor: string | null;
 } | null;
+/**
+ * Activity rows (account-elevation WP4: the canvas's ledger rows): the label, "day · brand" under it, the state as a
+ * chip, then the amount over its points. `[data-cw-circle-activity]` is the list "Show more" appends these to.
+ */
 export declare function circleActivityRowsHTML(items: CircleActivityItem[]): string;
 export declare function circleActivityHTML(m: CircleModel, activity: {
     items: CircleActivityItem[];
@@ -153,16 +163,24 @@ export declare function circleActivityHTML(m: CircleModel, activity: {
  * the eyebrow "Your next level" ("Your level" at the top), the level track with what the next level unlocks (and its
  * hatched "on its way" end from the API's lift, W-4), a box "Your Level 3 · Ruby benefits" (live perks only, X2) kept
  * "until 31 Dec 2027" for Levels 2–4, then "See all five levels" (`levelsHref`; on Credit and rewards the ladder is
- * on the same page, so `#levels`).
+ * on the same page, so `#levels`). Kept for hosts and tests; the rebuilt account pages draw the journey and the
+ * Overview card below instead.
  */
 export declare function circleLevelColumnHTML(m: CircleModel, x?: CircleExtras & {
     levelsHref?: string;
 }): string;
 /**
- * Overview's Circle block: the Circle panel (her Hero on the left; the level
- * track with what the next level unlocks and what hers gives on the right),
- * then what her points buy (photo cards, filled after a second read), more
- * ways to earn, and three rows of activity. "" for null.
+ * The account's small level track (the Overview card; account-elevation WP4): her still jewel, the bead path filled
+ * to her progress (the hatched "on its way" end from the API's lift, W-4), the next stone; under it "€640 of €1,000
+ * paid this year" and the next level's name. At the top level the path runs full and there is no next stone. The
+ * shared `circleTrackHTML` (menu, pay step, thank-you) is not touched.
+ */
+export declare function circleAccountTrackHTML(m: CircleModel, x?: CircleExtras): string;
+/**
+ * Overview's Circle card (account-elevation WP4, the approved canvas's `p_home` card): the "Carisma Circle" head with
+ * its link to Credit & rewards; her jewel beside her level, the balance, the reading and the dated line; the small
+ * track to the next stone; what the next level unlocks; the conditions with Terms and "See all five levels". The long
+ * lists (what credit buys, ways to earn, activity) live on Credit & rewards only. "" for null.
  */
 export declare function circleOverviewHTML(m: CircleModel | null, x?: CircleExtras & {
     rewards?: CircleReward[] | null;
@@ -170,14 +188,15 @@ export declare function circleOverviewHTML(m: CircleModel | null, x?: CircleExtr
         items: CircleActivityItem[];
         nextCursor: string | null;
     } | null;
-    /** The public status's retail boost (the "Spa products" card); unknown → no card. */
+    /** The public status's retail boost (kept for hosts that pass it; the Overview no longer draws ways to earn). */
     retailBoostPct?: number | null;
 }): string;
 /**
- * Carisma credit as its own line in the Wallet, NOT added to "Available to
- * spend" (points pay one whole treatment, never part of a bill). "" when null.
+ * Carisma credit as its own card in the Wallet (account-elevation WP4, the canvas's `p_wallet` card), NOT added to
+ * "Available to spend" (points pay one whole treatment, never part of a bill): her small jewel, "Carisma credit", the
+ * balance, the reading, the conditions with Terms, and the link to Credit & rewards (the hooked link). "" when null.
  */
-export declare function circleWalletLineHTML(m: CircleModel | null): string;
+export declare function circleWalletLineHTML(m: CircleModel | null, x?: CircleExtras): string;
 /** The one quiet line under the Wallet button: the card identifies her; it never pays. */
 export declare const CIRCLE_CARD_LINE = "Your card shows the desk who you are. Paying with points at the desk needs the code in the Carisma app.";
 /**
@@ -209,6 +228,32 @@ export interface CircleViewInput extends CircleExtras {
     /** The public status's retail boost (the "Spa products" card); unknown → no card until the host fills it. */
     retailBoostPct?: number | null;
 }
+/**
+ * Credit & rewards' hero band (account-elevation WP4, the canvas's `p_rewards` top): her jewel large on a soft glow
+ * (the side column, first), "Carisma Circle · Level 3 · Ruby", the page's h1, the balance as the big number with the
+ * reading, the dated / on-the-way / paused lines as fact pills, the review hold, the kit's ONE action (its label and
+ * target), the quiet link to the Wallet, the conditions with Terms. Every state keeps the Hero's sentences (the
+ * shared `circleHeroHTML`, used by the thank-you page, is not touched).
+ */
+export declare function circleRewardsHeroHTML(m: CircleModel, x?: CircleExtras): string;
+/**
+ * Where the journey's path is filled to, in percent of the path (first stone → last stone): her own stone's place
+ * plus her progress to the next one; 100 at the top level. `index` = her level's place in the API's table (0 =
+ * Level 1). Unit-tested: five levels, Level 3 at 42% → 60.5.
+ */
+export declare function journeyFillPct(count: number, index: number, progressBp: number, top: boolean): number;
+/**
+ * The level journey (account-elevation WP4; id `levels`, replacing "All five levels" and the small next-level
+ * card): "Your next level" with the kit's "… more this year to reach …" sentence (or the server's "on its way"
+ * sentence) and "… of … paid this year"; five stones standing above one path (hers large and marked "You are here",
+ * the next marked "Next", later ones dimmed), a node under each, the path filled to her progress, each stone with the
+ * kit's level name, threshold and rate; then what the next level unlocks and her level's benefits with the perks
+ * merged in; then "Your level counts …". At the top level the journey is complete and nothing says "Next". On a phone
+ * the journey runs down the page. "" without the API's level table.
+ */
+export declare function circleJourneyHTML(m: CircleModel, x?: CircleExtras & {
+    perks?: CirclePerks | null;
+}): string;
 /** The whole Credit & rewards page body. "" when the member read is null. */
 export declare function circleViewHTML(input: CircleViewInput | null): string;
 /** The Credit & rewards page for a member who left: the date, Rejoin, then "Offers and reminders". */

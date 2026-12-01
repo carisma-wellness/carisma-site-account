@@ -212,6 +212,26 @@ export interface ReadResult {
 export declare function classifyRead(ok: boolean, status: number, body: unknown): ReadResult;
 /** The brand a host serves, for the cross-brand label on a card. "" when unknown. */
 export declare function siteBrandFromHost(host: string): string;
+/** Where the count is cached for the tab (the kit's session storage), and for how long. */
+export declare const RAIL_DUE_CACHE_KEY = "cw-rail-due";
+export declare const RAIL_DUE_TTL_MS = 60000;
+/** How many lines the member has to pay, exactly as the Payments page counts them ("To pay", n): 0 when nothing is owed. */
+export declare function railDueCount(body: unknown): number;
+/** The badge's words. */
+export declare function railDueText(n: number): string;
+/**
+ * The count for the rail badge: from the tab's cache when it is under 60 s old and was written for this member
+ * (`who`, the masked email), else ONE read of the statement the Payments page already uses. Never retried; a failed
+ * read (or a body we cannot read) answers null and writes nothing, so the badge simply stays away.
+ */
+export declare function readRailDue(o: {
+    fetchImpl: FetchLike;
+    storage?: StorageLike | null;
+    who: string;
+    now?: () => number;
+}): Promise<number | null>;
+/** Write the badge into a painted shell: the words when n > 0, otherwise left empty and hidden. */
+export declare function fillRailDue(mount: MinimalElement, n: number | null): void;
 /**
  * QC-CEO-1126 UX-15: the phone's tab row says it scrolls. The rail carries `data-cw-more-start` /
  * `data-cw-more-end` while there are tabs off either edge; the styles fade that edge and show a
