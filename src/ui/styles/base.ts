@@ -1118,6 +1118,8 @@ export const PORTAL_BASE_CSS = `
   .carisma-portal :is(.cw-two, .cw-half) { grid-template-columns: minmax(0, 1fr); }
   /* Full-width buttons on a phone. width, not flex-basis: some action rows are columns, where a 100% basis is a height. */
   .carisma-portal .cw-actions > .cw-btn:not(.cw-btn--quiet):not(.cw-btn--danger) { flex: 1 1 auto; width: 100%; }
+  /* A row of buttons never runs off a phone: any action row wraps (pages not rebuilt yet included). */
+  .carisma-portal :is(.cw-actions, [class*="__actions"]) { flex-wrap: wrap; }
   .carisma-portal .cw-row { flex-wrap: wrap; gap: 12px 14px; padding: 16px 18px; }
   .carisma-portal .cw-row__actions { flex: 1 1 100%; flex-wrap: wrap; }
   .carisma-portal .cw-row__actions > .cw-btn:not(.cw-btn--quiet):not(.cw-btn--danger) { flex: 1; }

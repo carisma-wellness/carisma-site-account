@@ -75,6 +75,8 @@ export const PORTAL_SHELL_CSS = `
   color: ${A("body")};
   font-size: 15.5px;
   line-height: 1.3;
+  /* !important: a brand stylesheet underlines nav/list links with a selector no class can outrank. */
+  text-decoration: none !important;
   transition: background-color 300ms var(--cw-ease), color 300ms var(--cw-ease), box-shadow 300ms var(--cw-ease);
 }
 .carisma-portal .cw-nav__link > .cw-icon { width: 18px; height: 18px; color: ${A("muted")}; }
