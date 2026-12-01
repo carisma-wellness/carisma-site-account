@@ -43,7 +43,7 @@ export interface CircleExtras {
  * `rules.endingSoonDays`, else 14 days) while her birthday credit is the part that ends first, the X5 sentence
  * ("Your €20.00 birthday credit ends Mon 7 Dec. Use it on a treatment before then."); otherwise the dated part
  * ("€20.00 of it until Mon 7 Dec"). Never both: one figure, said once. The Hero's next step and its button stay the
- * design's (`CK.hero`: the gap / a level on its way; "Use my credit" when affordable).
+ * design's (`CK.hero`: the gap / a level on its way; "See my Carisma credit" when affordable).
  */
 export declare function underBalanceText(m: {
     pointsExpireKind: string;

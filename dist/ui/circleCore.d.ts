@@ -214,7 +214,7 @@ export interface CircleModel {
     rebookNext: CircleRebookNext | null;
     /**
      * BE-4 (W-5, R5.4 `ON_HOLD`): a review pauses her spending (`/me.onHold` or `/me.member.onHold`; only a literal
-     * `true`). Then nothing says "ready to use" or "Use my credit", and the hold sentence sits under the balance.
+     * `true`). Then nothing says "already in your account" or "See my Carisma credit", and the hold sentence sits under the balance.
      */
     onHold: boolean;
     /**
@@ -430,8 +430,8 @@ export declare function termsLinkHTML(href: string | null | undefined, label?: s
 /** A sentence with " · Terms" at its end (escaped). */
 export declare function withTermsHTML(text: string, termsHref: string | null | undefined): string;
 /**
- * R5.4: the reading under the balance. Below zero / nothing yet / ready to use / just the points. A review hold
- * (BE-4 `onHold`, W-5) never reads "ready to use": the hold sentence says why.
+ * R5.4: the reading under the balance. Below zero / nothing yet / already in your account / just the points. A review hold
+ * (BE-4 `onHold`, W-5) never reads "already in your account": the hold sentence says why.
  */
 export declare function readingText(m: {
     points: number;
@@ -486,10 +486,14 @@ export declare function pausedText(untilIso: string): string;
 export declare function minorText(minAge: number | null): string;
 /** R5.5: "Carisma Circle is for people aged 18 and over" (+ Terms where drawn). */
 export declare function ageLineText(minAge: number | null): string;
-/** The CEO's sentence for an earned moment (R5.2, R5.4; `CK.S.gainLong`, the curly apostrophe included). */
+/**
+ * The CEO's sentence for an earned moment (R5.2, R5.4; `CK.S.gainLong`, the curly apostrophe included). CEO 27 Nov 2026:
+ * no "spend it now" tail (credit pays a whole treatment, never part of a bill); `_affordable` is kept so
+ * callers need not change.
+ */
 export declare function gainText(earnedCents: number, brands: ReadonlyArray<{
     name: string;
-}>, affordable: boolean): string;
+}>, _affordable?: boolean): string;
 /** "€11.90 · 238 points on the way when you pay". */
 export declare function onTheWayText(cents: number, points: number): string;
 /** "Paid with points · 2,180 points". */
@@ -498,7 +502,7 @@ export declare function paidWithPointsText(points: number): string;
 export declare function earnsText(cents: number, points: number): string;
 /**
  * Her balance pays for a featured treatment AND she may spend it now: the server's `affordable`, not below zero, and
- * no review hold (BE-4 `onHold`, W-5). While on hold nothing says "ready to use" or "Use my credit".
+ * no review hold (BE-4 `onHold`, W-5). While on hold nothing says "already in your account" or "See my Carisma credit".
  */
 export declare function spendable(m: {
     affordable: boolean;
