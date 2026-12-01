@@ -1143,6 +1143,9 @@ export const PORTAL_BASE_CSS = `
 }
 @media (max-width: 760px) {
   .carisma-portal .cw-body { gap: 32px; }
+  /* WP7: a 44 px tap box on a phone without changing the look: a linked pill (36 px) reaches 4 px above and below. */
+  .carisma-portal a.cw-pill { position: relative; }
+  .carisma-portal a.cw-pill::after { content: ""; position: absolute; inset: -4px 0; }
   .carisma-portal .cw-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 28px 22px; border-radius: 26px; }
   .carisma-portal .cw-hero--slim { padding: 26px 22px; }
   .carisma-portal .cw-hero--jewel { grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: center; }

@@ -172,6 +172,9 @@ export const PORTAL_LISTS_CSS = `
   .carisma-portal .cw-next .cw-date--lg { width: 64px; height: 76px; }
   .carisma-portal .cw-next .cw-date--lg .cw-date__day { font-size: 30px; }
   .carisma-portal .cw-next__title { font-size: 19px; }
+  /* WP7: the next visit's title link gets a 44 px tap box on a phone (transparent, no change to the look). */
+  .carisma-portal .cw-next__title .cw-next__link { position: relative; }
+  .carisma-portal .cw-next__title .cw-next__link::after { content: ""; position: absolute; inset: -13px -4px; }
   .carisma-portal .cw-next .cw-actions { flex-direction: column; align-items: stretch; gap: 10px; }
   .carisma-portal .cw-next .cw-actions > .cw-btn { width: 100%; }
   .carisma-portal .cw-ov-start { padding: 28px 20px; }
