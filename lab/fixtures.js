@@ -189,6 +189,11 @@ const labBrand = () => (typeof document !== "undefined" && document.body && docu
  *   "write-fails"  every write (POST / PATCH) answers 503: the failure toast
  *   "staff"        GET /client/booking/staff lists two therapists (the lab's bookings carry no staffId, so the
  *                  reschedule picker asks "Who would you like to see?" first; without it the list is empty)
+ * fx for the page states (account-elevation WP7; the same answers test/fixtures/account-render.mjs STATES give):
+ *   "circle-left"  she left Carisma Circle          "circle-minor"  under the minimum age
+ *   "under5"       credit €1.50 · 30 points         "on-hold"       spending points paused until 15 Dec
+ *   "membership-none"  no membership                "refer-blocked" every brand's programme refuses a share
+ *   "refer-paused" no programme open (the kit's paused card)   "refer-rewards" two referral vouchers + €30 on its way
  */
 export function fixtureFetch(state = "full", { world = "full", status = null, brand = "", fx = [] } = {}) {
   const isNew = world === "new";
@@ -243,6 +248,13 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
     // "slow": reads never answer, so the skeleton stays on screen.
     if (slow && p.startsWith("/client/")) return new Promise(() => {});
     // Carisma Circle (shapes: the staging recording) and Refer a friend.
+    if (p === "/client/loyalty/me" || p === "/client/loyalty/summary") {
+      const asIs = (x) => ok(p === "/client/loyalty/summary" && !x.left && !x.minor ? loyaltySummary(x) : x);
+      if (FX.has("circle-left")) return ok({ enabled: true, left: true, leftAt: "2026-11-14T10:30:00.000Z", rejoinedAt: null });
+      if (FX.has("circle-minor")) return ok({ enabled: true, minor: true, minAge: 18 });
+      if (FX.has("under5")) return asIs({ ...me, credit: { points: 30, cents: 150, display: "€1.50 · 30 points" }, affordable: false });
+      if (FX.has("on-hold")) return asIs({ ...me, member: { ...me.member, spendPausedUntil: "2026-12-15" } });
+    }
     if (p === "/client/loyalty/me") return ok(me);
     if (p === "/client/loyalty/summary") return ok(loyaltySummary(me));
     if (p === "/client/loyalty/rewards") return ok(loyaltyRewards(brand, world, STAGING));
@@ -254,7 +266,20 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
       if (FX.has("points-lost")) return ok(pointsBookingsFor("u1", "LOSE"));
       return ok({ enabled: true, items: [] });
     }
-    if (p === "/client/referrals/me") return ok(referralsMe(world, status));
+    if (p === "/client/referrals/me") {
+      const r = referralsMe(world, status);
+      if (FX.has("refer-blocked")) return ok({ ...r, programmes: r.programmes.map((x) => ({ ...x, canRefer: false, shareUrl: null })) });
+      if (FX.has("refer-paused")) return ok({ ...r, programmes: [] });
+      if (FX.has("refer-rewards"))
+        return ok({
+          ...r,
+          rewards: [
+            { giftCardId: "lab-r1", code: "RWD-LAB1", brandName: "Carisma Spa", amountCents: 2000, balanceCents: 2000, expiresOn: "2027-05-30", status: "active" },
+            { giftCardId: "lab-r2", code: "RWD-LAB2", brandName: "Carisma Spa", amountCents: 3000, balanceCents: 1500, expiresOn: "2027-04-12", status: "active" },
+          ],
+        });
+      return ok(r);
+    }
     if (p === "/client/booking/appointments") {
       const f = u.searchParams.get("filter");
       if (isNew) return ok(f === "past" ? PAST_NEW : []);
@@ -271,7 +296,7 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
     if (p === "/client/credit-balance") return ok({ balance: empty || isNew ? 0 : 85 });
     if (p === "/client/account/statement") return ok(empty ? { totalDue: 0, due: [], history: [] } : isNew ? STATEMENT_NEW : STATEMENT);
     if (p === "/client/account/documents") return ok(empty || isNew ? [] : DOCUMENTS);
-    if (p === "/client/membership") return ok(empty || isNew ? [] : state === "paused" ? MEMBERSHIP_PAUSED : MEMBERSHIP_ACTIVE);
+    if (p === "/client/membership") return ok(empty || isNew || FX.has("membership-none") ? [] : state === "paused" ? MEMBERSHIP_PAUSED : MEMBERSHIP_ACTIVE);
     if (p === "/client/wallet/availability") return ok(labBrand() === "spa" ? { apple: true, google: true } : { apple: false, google: false });
     if (/^\/client\/wallet\/appointments\/[^/]+\/(apple|google)$/.test(p)) return ok({ url: "https://pay.google.com/gp/v/save/lab" });
     return Promise.resolve(new Response("{}", { status: 404 }));

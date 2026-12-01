@@ -320,10 +320,12 @@ const SITE = {
     ? { invoicePay: true, siteBrand: "Carisma Slimming", circleV2: () => true, circlePlaces: { menu: true, overview: true, rewards: true }, circleListing: "strict", circleWhatsappPref: false, circleWallet: false, circlePoster: poster, circleJewel: jewel, circleStatus, referLadder: null, referFriendOffer: null }
     : { invoicePay: true },
 };
-const opts = { ...base, ...(SITE[brand] || {}) };
+// account-elevation WP7: ?circle=off mounts without the Circle options (a site that has not switched it on).
+const circleOff = ${JSON.stringify(params.get("circle") === "off")};
+const opts = circleOff ? { ...base, ...(brand === "slimming" ? { invoicePay: true } : {}) } : { ...base, ...(SITE[brand] || {}) };
 window.__labOpts = { brand, view, world: ${JSON.stringify(world)}, keys: Object.keys(opts) };
 // AccountChrome: the header's account mark + panel, bound with the same options.
-try { hydrateAll(document, { fetchImpl, navigate: base.navigate, storage: base.storage, ...(SITE[brand] || {}) }); } catch (e) { console.warn("[lab hydrateAll]", e); }
+try { hydrateAll(document, { fetchImpl, navigate: base.navigate, storage: base.storage, ...(circleOff ? {} : SITE[brand] || {}) }); } catch (e) { console.warn("[lab hydrateAll]", e); }
 mountAccountPortal(document, opts);
 {
   const steps = ${JSON.stringify(OPEN_STEPS[params.get("open") || ""] || [])};
