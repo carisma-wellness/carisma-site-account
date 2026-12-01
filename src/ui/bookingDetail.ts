@@ -23,6 +23,7 @@ import { LATE_WINDOW_SENTENCE, type CancellationPreview } from "./portalActions.
 import { stripVenuePrefix } from "./ics.js";
 import { instantWords } from "./dialogs.js";
 import type { PointsCancelLine } from "./circlePointsCancel.js";
+import { chipHTML as partChipHTML, heroHTML, iconSVG, pillHTML, pillsHTML, type ChipTone } from "./parts.js";
 
 export const BOOKING_DETAIL_QC = "account-booking-detail-20260922";
 
@@ -371,18 +372,10 @@ function chipFor(m: BookingDetailModel): { label: string; tone: string } | null 
   }
 }
 
-const ICON = (d: string, size = 18) =>
-  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
-  `stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const BACK_ICON = ICON('<path d="M15 6l-6 6 6 6"></path>', 18);
-const CAL_ICON = ICON('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"></rect><path d="M3.5 9.5h17M8 3v4M16 3v4M12 13v4M10 15h4"></path>');
-const WALLET_ICON = ICON('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"></path><rect x="4" y="8" width="16.5" height="11" rx="2.5"></rect><path d="M16 13.5h1.5"></path>');
-const CANCEL_ICON = ICON('<circle cx="12" cy="12" r="8.5"></circle><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"></path>');
-const OUT_ICON = ICON('<path d="M8 16L16 8M9.5 8H16v6.5"></path>', 16);
-const CLOCK_ICON =
-  '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-  'stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle>' +
-  '<path d="M12 7.5V12l3 2"></path></svg>';
+const BACK_ICON =
+  '<svg class="cw-icon cw-back__icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>';
+const CLOCK_ICON = iconSVG("clock", 16);
 
 function treatmentOf(m: BookingDetailModel): string {
   const s = m.services.find((x) => x.name);
@@ -402,88 +395,111 @@ function btn(action: string, label: string, kind: "primary" | "secondary", id: s
   );
 }
 
-function heroHTML(m: BookingDetailModel, o: BookingRenderOptions): string {
+/** "Friday 4 December · 09:00 – 10:00 · 60 min": the hero's line under the treatment. Escaped html. */
+function whenLineHTML(m: BookingDetailModel): string {
   const day = longDate(m.startIso);
+  if (!day) return m.when ? escapeHtml(m.when) : "";
   const from = timeOfDay(m.startIso);
   const to = m.endIso ? timeOfDay(m.endIso) : "";
-  const clock = [to ? `${from} – ${to}` : from, m.minutes ? `${m.minutes} min` : ""].filter(Boolean).join(" · ");
-  const rel = isActiveBooking(m) ? untilPhrase(m.startIso, o.now) : "";
-  const chip = chipFor(m);
-  return (
-    `<section class="cw-bk-hero" aria-label="When">` +
-    (day ? `<p class="cw-bk-hero__day" ${M}>${escapeHtml(day)}</p>` : `<p class="cw-bk-hero__day" ${M}>${escapeHtml(m.when)}</p>`) +
-    (clock && day ? `<p class="cw-bk-hero__time" ${M}>${escapeHtml(clock)}</p>` : "") +
-    `<div class="cw-bk-hero__meta">` +
-    (chip ? `<span class="cw-chip cw-chip--${chip.tone}">${escapeHtml(chip.label)}</span>` : "") +
-    (rel ? `<span class="cw-bk-hero__rel">${escapeHtml(rel.charAt(0).toUpperCase() + rel.slice(1))}</span>` : "") +
-    `</div></section>`
-  );
+  const clock = to ? `${from} – ${to}` : from;
+  return [escapeHtml(day), clock ? `<span class="cw-nw">${escapeHtml(clock)}</span>` : "", m.minutes ? escapeHtml(`${m.minutes} min`) : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
 
-function factsHTML(m: BookingDetailModel): string {
-  const fact = (label: string, value: string) =>
-    `<div class="cw-fact"><dt class="cw-label">${label}</dt><dd class="cw-fact__value">${value}</dd></div>`;
-  const address = stripVenuePrefix(m.address, m.venue);
-  const where = m.venue || address
-    ? `<span class="cw-bk-where__venue" ${M}>${escapeHtml(m.venue || address)}</span>` +
-      (m.venue && address ? `<span class="cw-bk-where__addr" ${M}>${escapeHtml(address)}</span>` : "") +
-      (m.mapHref
-        ? `<a class="cw-link cw-bk-where__map" href="${escapeHtml(m.mapHref)}" target="_blank" rel="noreferrer">Directions${OUT_ICON}<span class="cw-vh"> (opens Google Maps)</span></a>`
-        : "")
-    : "";
-  const names = m.services.map((s) => (s.optionName ? `${s.name} · ${s.optionName}` : s.name)).filter(Boolean);
+/**
+ * The page's hero band (slim): back to Bookings (and the brand when it is another brand's), the treatment as the
+ * page's h1, the when line, the status chip and the countdown.
+ */
+function bookingHeroHTML(m: BookingDetailModel, o: BookingRenderOptions, crumbsHTML: string): string {
+  const rel = isActiveBooking(m) ? untilPhrase(m.startIso, o.now) : "";
+  const chip = chipFor(m);
+  const pills = pillsHTML([
+    chip ? partChipHTML(chip.label, chip.tone as ChipTone) : "",
+    rel ? pillHTML(`${CLOCK_ICON}<span>${escapeHtml(rel.charAt(0).toUpperCase() + rel.slice(1))}</span>`) : "",
+  ]);
+  return heroHTML({
+    variant: "slim",
+    title: treatmentOf(m),
+    subHTML: whenLineHTML(m),
+    extraHTML: `<div class="cw-bk-crumbs">${crumbsHTML}</div>` + pills,
+  });
+}
+
+/** The fact grid: the parts' `.cw-dl` markup (dlHTML), with the Payment label keeping its id (`cw-bk-money-title`). */
+function factsDlHTML(items: Array<{ label: string; valueHTML: string; moreHTML?: string; id?: string }>): string {
+  const cols = Math.max(2, Math.min(4, items.length));
   return (
-    `<dl class="cw-facts cw-bk-facts">` +
-    (where ? fact("Where", `<span class="cw-bk-where">${where}</span>`) : "") +
-    (m.staffName ? fact("With", `<span ${M}>${escapeHtml(m.staffName)}</span>`) : "") +
-    (m.minutes ? fact("Duration", `${m.minutes} min`) : "") +
-    (names.length > 1 ? fact("Treatments", `<span ${M}>${escapeHtml(names.join(", "))}</span>`) : "") +
+    `<dl class="cw-dl${cols === 3 ? "" : ` cw-dl--${cols}`} cw-bk-facts">` +
+    items
+      .map(
+        (i) =>
+          `<div><dt class="cw-label"${i.id ? ` id="${i.id}"` : ""}>${escapeHtml(i.label)}</dt><dd ${M}>${i.valueHTML}</dd>${i.moreHTML ?? ""}</div>`,
+      )
+      .join("") +
     `</dl>`
   );
 }
 
-function moneyHTML(m: BookingDetailModel, primary: BookingPrimary): string {
-  const pay =
-    primary === "pay"
-      ? `<div class="cw-bk-cta">${btn("pay", `Pay ${eur(m.due)}`, "primary", m.id, `Pay ${eur(m.due)} for ${treatmentOf(m)}`)}</div>`
-      : "";
-  const head = `<h2 class="cw-label" id="cw-bk-money-title">Payment</h2>`;
-  const open = `<section class="cw-card cw-bk-money" aria-labelledby="cw-bk-money-title">${head}`;
-  const vat = `<p class="cw-fine cw-bk-money__vat">Prices include VAT</p>`;
-  const row = (label: string, value: string, cls = "") =>
-    `<div class="cw-bk-money__row${cls}"><span>${escapeHtml(label)}</span><span ${M}>${escapeHtml(value)}</span></div>`;
+/** Where: the venue once (the address loses its repeated prefix) and Directions. */
+function whereFact(m: BookingDetailModel): { label: string; valueHTML: string; moreHTML?: string } | null {
+  const address = stripVenuePrefix(m.address, m.venue);
+  if (!m.venue && !address) return null;
+  const more =
+    (m.venue && address ? `<p class="cw-sub cw-bk-where__addr" ${M}>${escapeHtml(address)}</p>` : "") +
+    (m.mapHref
+      ? `<a class="cw-tlink cw-bk-where__map" href="${escapeHtml(m.mapHref)}" target="_blank" rel="noreferrer">Directions${iconSVG("ext", 14)}<span class="cw-vh"> (opens Google Maps)</span></a>`
+      : "");
+  return { label: "Where", valueHTML: escapeHtml(m.venue || address), moreHTML: more };
+}
 
+/** Payment: what is owed (named for what the visit became), or paid in full, or nothing to pay. "" = no fact. */
+function paymentFact(m: BookingDetailModel): { label: string; valueHTML: string; moreHTML?: string; id?: string } | null {
+  const vat = `<p class="cw-fine cw-bk-money__vat">Prices include VAT</p>`;
+  const id = "cw-bk-money-title";
   if (m.due > 0) {
-    // A missed visit's fee is the whole story; the original ticket price
-    // beside it only invites the wrong sum.
+    // A missed visit's fee is the whole story; the original ticket price beside it only invites the wrong sum.
+    const row = (label: string, value: string, cls = "") =>
+      `<p class="cw-fine cw-bk-money__row${cls}"><span>${escapeHtml(label)}</span> <span ${M}>${escapeHtml(value)}</span></p>`;
     const rows =
       m.status === "NO_SHOW"
         ? ""
         : (m.total > 0 ? row("Treatment", eur(m.total)) : "") + (m.paid > 0 ? row("Paid", `− ${eur(m.paid)}`, " is-muted") : "");
-    return (
-      open +
-      (rows ? `<div class="cw-bk-money__rows">${rows}</div>` : "") +
-      `<div class="cw-bk-money__due${rows ? "" : " is-alone"}"><span class="cw-bk-money__due-label">${escapeHtml(dueLabel(m.status))}</span>` +
-      `<span class="cw-bk-money__due-amount" ${M}>${escapeHtml(eur(m.due))}</span></div>` +
-      vat +
-      pay +
-      `</section>`
-    );
+    return {
+      label: "Payment",
+      id,
+      valueHTML: `<span class="cw-bk-money__due-amount">${escapeHtml(eur(m.due))}</span>`,
+      moreHTML: `<div class="cw-bk-money__chips">${partChipHTML(dueLabel(m.status), "due")}</div>` + rows + vat,
+    };
   }
   if (m.total > 0 || m.paid > 0) {
-    return (
-      open +
-      `<div class="cw-bk-money__paid"><div><p class="cw-bk-money__paid-label">Paid in full</p>` +
-      `<p class="cw-bk-money__paid-amount" ${M}>${escapeHtml(eur(Math.max(m.paid, m.total)))}</p></div>` +
-      `<span class="cw-chip cw-chip--ok">Paid</span></div>` +
-      vat +
-      `</section>`
-    );
+    return {
+      label: "Payment",
+      id,
+      valueHTML: `<span class="cw-bk-money__paid-amount">${escapeHtml(eur(Math.max(m.paid, m.total)))}</span>`,
+      moreHTML: `<div class="cw-bk-money__chips">${partChipHTML("Paid in full", "ok")}</div>` + vat,
+    };
   }
-  if (m.status === "CANCELLED") return "";
-  return open + `<p class="cw-bk-money__free">Nothing to pay for this visit.</p></section>`;
+  if (m.status === "CANCELLED") return null;
+  return { label: "Payment", id, valueHTML: `<span class="cw-bk-money__free">Nothing to pay for this visit.</span>` };
 }
 
+/** The policy card is drawn (and then holds Cancel booking) only while the visit is ahead and the brand sent one. */
+function hasPolicy(m: BookingDetailModel): boolean {
+  return Boolean(m.policyText) && isActiveBooking(m);
+}
+
+function cancelButton(m: BookingDetailModel, spoken: string, cls: string): string {
+  return isActiveBooking(m) && m.actions.canCancel
+    ? `<button type="button" class="cw-btn ${cls}" data-cw-action="cancel" data-cw-appt="${escapeHtml(m.id)}" aria-label="${escapeHtml(`Cancel ${spoken}`)}">Cancel booking</button>`
+    : "";
+}
+
+/**
+ * The actions, in two rows: the ONE primary (Pay > Reschedule > Confirm > Book again; pinned to the bottom edge on
+ * a phone) with the next outlined, then Add to calendar / the wallets as text links. The server's reasons sit
+ * between. Cancel booking lives in the policy card when there is one.
+ */
 function actionsHTML(m: BookingDetailModel, primary: BookingPrimary, o: BookingRenderOptions): string {
   const a = m.actions;
   const t = treatmentOf(m);
@@ -495,6 +511,7 @@ function actionsHTML(m: BookingDetailModel, primary: BookingPrimary, o: BookingR
     return `<a class="cw-btn cw-btn--secondary" href="${escapeHtml(rebookHref(o.bookHref, m.serviceId))}">Book again</a>`;
   };
   let cta = "";
+  if (primary === "pay") cta = btn("pay", `Pay ${eur(m.due)}`, "primary", m.id, `Pay ${eur(m.due)} for ${t}`);
   if (primary === "reschedule") cta = btn("reschedule", "Reschedule", "primary", m.id, `Reschedule ${spoken}`);
   if (primary === "confirm") cta = btn("confirm", "Confirm I'm coming", "primary", m.id, `Confirm you're coming to ${spoken}`);
   if (primary === "rebook")
@@ -514,35 +531,32 @@ function actionsHTML(m: BookingDetailModel, primary: BookingPrimary, o: BookingR
       (a.contact ? `<p class="cw-reason"><span>${linkifyPhones(a.contact)}</span></p>` : "")
     : "";
 
-  const quiet: string[] = [];
+  const links: string[] = [];
   if (isActiveBooking(m) && m.startIso) {
-    quiet.push(
-      `<button type="button" class="cw-btn cw-btn--quiet cw-bk-quiet__item" data-cw-action="calendar" data-cw-appt="${escapeHtml(m.id)}">${CAL_ICON}Add to calendar</button>`,
+    links.push(
+      `<button type="button" class="cw-btn cw-btn--quiet cw-bk-quiet__item" data-cw-action="calendar" data-cw-appt="${escapeHtml(m.id)}">Add to calendar</button>`,
     );
     if (o.wallet?.apple) {
-      quiet.push(
-        `<button type="button" class="cw-btn cw-btn--quiet cw-bk-quiet__item" data-cw-action="wallet" data-cw-wallet="apple" data-cw-appt="${escapeHtml(m.id)}">${WALLET_ICON}Add to Apple Wallet</button>`,
+      links.push(
+        `<button type="button" class="cw-btn cw-btn--quiet cw-bk-quiet__item" data-cw-action="wallet" data-cw-wallet="apple" data-cw-appt="${escapeHtml(m.id)}">Add to Apple Wallet</button>`,
       );
     }
     if (o.wallet?.google) {
-      quiet.push(
-        `<button type="button" class="cw-btn cw-btn--quiet cw-bk-quiet__item" data-cw-action="wallet" data-cw-wallet="google" data-cw-appt="${escapeHtml(m.id)}">${WALLET_ICON}Add to Google Wallet</button>`,
+      links.push(
+        `<button type="button" class="cw-btn cw-btn--quiet cw-bk-quiet__item" data-cw-action="wallet" data-cw-wallet="google" data-cw-appt="${escapeHtml(m.id)}">Add to Google Wallet</button>`,
       );
     }
   }
-  const cancel =
-    isActiveBooking(m) && a.canCancel
-      ? `<button type="button" class="cw-btn cw-btn--danger cw-bk-quiet__item cw-bk-quiet__cancel" data-cw-action="cancel" data-cw-appt="${escapeHtml(m.id)}" aria-label="${escapeHtml(`Cancel ${spoken}`)}">${CANCEL_ICON}Cancel booking</button>`
-      : "";
+  // No policy card to hold it: Cancel booking stays with the links, as the quiet danger link.
+  const cancel = hasPolicy(m) ? "" : cancelButton(m, spoken, "cw-btn--danger cw-bk-quiet__item cw-bk-quiet__cancel");
 
-  if (!cta && !buttons.length && !reason && !deadline && !quiet.length && !cancel) return "";
+  if (!cta && !buttons.length && !reason && !deadline && !links.length && !cancel) return "";
   return (
     `<div class="cw-bk-actions">` +
-    (cta ? `<div class="cw-bk-cta">${cta}</div>` : "") +
-    (buttons.length ? `<div class="cw-bk-actions__more">${buttons.join("")}</div>` : "") +
+    (cta || buttons.length ? `<div class="cw-actions cw-bk-actions__main">${cta ? `<div class="cw-bk-cta">${cta}</div>` : ""}${buttons.join("")}</div>` : "") +
     deadline +
     reason +
-    (quiet.length || cancel ? `<div class="cw-bk-quiet">${quiet.join("")}${cancel}</div>` : "") +
+    (links.length || cancel ? `<div class="cw-bk-quiet">${links.join("")}${cancel}</div>` : "") +
     `</div>`
   );
 }
@@ -583,14 +597,19 @@ export function policyLead(m: BookingDetailModel, preview?: CancellationPreview 
 function policyHTML(m: BookingDetailModel, o: BookingRenderOptions): string {
   // Only while the visit is ahead: a policy about changing a finished visit
   // is noise at best and reads like a threat at worst.
-  if (!m.policyText || !isActiveBooking(m)) return "";
+  if (!hasPolicy(m)) return "";
   const lead = policyLead(m, o.preview, o.points);
+  const t = treatmentOf(m);
+  const spoken = [t, longDate(m.startIso) ? `on ${longDate(m.startIso)}` : ""].filter(Boolean).join(" ");
+  const cancel = cancelButton(m, spoken, "cw-btn--secondary cw-bk-cancel");
   return (
     `<section class="cw-section cw-bk-policy" aria-labelledby="cw-bk-policy-title">` +
     `<h2 class="cw-section__title" id="cw-bk-policy-title">Changing this booking</h2>` +
+    `<div class="cw-card cw-bk-policy__card">` +
     (lead ? `<p class="cw-bk-policy__lead">${escapeHtml(lead)}</p>` : "") +
     `<p class="cw-bk-policy__text cw-prose">${escapeHtml(m.policyText)}</p>` +
-    `</section>`
+    (cancel ? `<div class="cw-actions cw-bk-policy__actions">${cancel}</div>` : "") +
+    `</div></section>`
   );
 }
 
@@ -605,15 +624,18 @@ function backLink(): string {
 }
 
 /**
- * The page, in the three pieces the shell takes. The shell's own h1 IS the
- * treatment — so "focus the h1 after a change" lands on the right words.
+ * The page, in the three pieces the shell takes. account-elevation: the body draws its own hero band, whose h1 IS
+ * the treatment (so "focus the h1 after a change" lands on the right words) and which carries the back link; the
+ * shell then draws no head. `title` / `lede` keep their meaning for hosts that read them.
  */
 export function bookingViewParts(m: BookingDetailModel, o: BookingRenderOptions = {}): BookingViewParts {
   if (!m.found || m.isMedical) {
+    const title = "We couldn't find that booking";
     return {
-      title: "We couldn't find that booking",
+      title,
       lede: backLink(),
       body:
+        heroHTML({ variant: "slim", title, extraHTML: `<div class="cw-bk-crumbs">${backLink()}</div>` }) +
         `<section class="cw-empty cw-empty--quiet cw-rise">` +
         `<p class="cw-empty__text">It may have been cancelled, or it belongs to a different account.</p>` +
         `<a class="cw-btn cw-btn--secondary" href="/account/bookings">See all your bookings</a></section>`,
@@ -623,25 +645,42 @@ export function bookingViewParts(m: BookingDetailModel, o: BookingRenderOptions 
   const showBrand = Boolean(m.brand) && (!o.siteBrand || brandKey(m.brand) !== brandKey(o.siteBrand));
   const lede =
     backLink() + (showBrand ? `<span class="cw-label cw-bk-brand" ${M}>${escapeHtml(m.brand)}</span>` : "");
-  const money = moneyHTML(m, primary);
+  const where = whereFact(m);
+  const pay = paymentFact(m);
+  const facts = [
+    where,
+    m.staffName ? { label: "With", valueHTML: escapeHtml(m.staffName) } : null,
+    m.minutes ? { label: "Duration", valueHTML: escapeHtml(`${m.minutes} min`) } : null,
+    pay,
+  ].filter((x): x is { label: string; valueHTML: string; moreHTML?: string; id?: string } => Boolean(x));
+  const names = m.services.map((s) => (s.optionName ? `${s.name} · ${s.optionName}` : s.name)).filter(Boolean);
+  const treatments =
+    names.length > 1
+      ? `<p class="cw-sub cw-bk-treats"><span class="cw-label">Treatments</span> <span ${M}>${escapeHtml(names.join(", "))}</span></p>`
+      : "";
   const actions = actionsHTML(m, primary, o);
   const body =
+    bookingHeroHTML(m, o, lede) +
     `<div class="cw-bk${primary ? " has-cta" : ""}" data-cw-qc="${BOOKING_DETAIL_QC}" data-cw-status="${escapeHtml(m.status)}">` +
-    `<div class="cw-bk__main cw-rise">${heroHTML(m, o)}${factsHTML(m)}</div>` +
-    (money || actions ? `<div class="cw-bk__side">${money}${actions}</div>` : "") +
+    `<section class="cw-card cw-bk-card cw-bk-money" aria-label="This booking">` +
+    (facts.length ? factsDlHTML(facts) : "") +
+    treatments +
+    actions +
+    `</section>` +
     policyHTML(m, o) +
     `</div>`;
   return { title: treatmentOf(m), lede, body };
 }
 
-/** The skeleton for one booking: the lockup, the facts and the money card, in place. */
+/** The skeleton for one booking: the facts card and the policy card, in place (the shell's head says "Your booking"). */
 export function bookingSkeletonHTML(): string {
   const line = (w: string, h = 12) => `<span class="cw-skel cw-skel--line" style="width:${w};height:${h}px"></span>`;
   return (
     `<p class="cw-vh">Loading your booking…</p>` +
-    `<div class="cw-bk" aria-hidden="true"><div class="cw-bk__main"><div class="cw-bk-hero">${line("62%", 22)}${line("44%", 16)}${line("28%", 24)}</div>` +
-    `<div class="cw-bk-facts cw-bk-skel-facts">${line("80%")}${line("55%")}${line("35%")}</div></div>` +
-    `<div class="cw-bk__side"><span class="cw-skel cw-skel--card" style="height:188px"></span></div></div>`
+    `<div class="cw-bk" aria-hidden="true"><div class="cw-card cw-bk-card cw-bk-skel">` +
+    `<div class="cw-bk-skel__facts">${line("70%", 18)}${line("55%", 18)}${line("40%", 18)}${line("60%", 18)}</div>` +
+    `${line("44%", 44)}</div>` +
+    `<span class="cw-skel cw-skel--card" style="height:180px"></span></div>`
   );
 }
 

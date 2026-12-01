@@ -26,10 +26,30 @@ import {
 } from "./panel.js";
 import { readActions, statusLabel, type BookingActions } from "./bookingDetail.js";
 import { LATE_WINDOW_SENTENCE } from "./portalActions.js";
-import { eur, untilPhrase } from "./money.js";
-import type { WalletModel } from "./records.js";
+import { eur, plainDate, untilPhrase } from "./money.js";
+import { walletTotal, type WalletModel } from "./records.js";
+import { referFamily } from "./refer.js";
+import { euroShort, offerHeadline, readFriendOffer } from "./referral.js";
 import { CIRCLE_HREF, circleAllowedOn } from "./circle.js";
-import { portalShellHTML } from "./shell.js";
+import { portalShellHTML, sectionsFor } from "./shell.js";
+import {
+  amountHTML,
+  bigNumberHTML,
+  chipHTML as partChipHTML,
+  dateTileHTML,
+  dlHTML,
+  heroHTML,
+  iconSVG,
+  iconTileHTML,
+  lineHTML,
+  needCardHTML,
+  noteHTML,
+  pillHTML,
+  pillsHTML,
+  rowHTML,
+  rowsHTML,
+  tlinkHTML,
+} from "./parts.js";
 
 /* The shell (rail, tabs, page header, sign-out) lives in ./shell.ts; re-exported so every import keeps working. */
 export { PORTAL_QC, PORTAL_SECTIONS, sectionsFor, portalShellHTML } from "./shell.js";
@@ -63,7 +83,10 @@ export interface ApptCard {
   href: string;
   service: string;
   brand: string;
-  /** True only when the booking belongs to a different brand than this site. */
+  /**
+   * True only when the booking belongs to a different brand than this site. account-elevation D7: a booking ROW and
+   * the next-visit card name the brand always; this flag still decides the booking page's brand label.
+   */
   showBrand: boolean;
   venue: string;
   startIso: string;
@@ -202,100 +225,101 @@ export function buildApptCards(
   return cards.sort((a, b) => (bucket === "upcoming" ? key(a) - key(b) : key(b) - key(a)));
 }
 
-const CLOCK_ICON =
-  '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-  'stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle>' +
-  '<path d="M12 7.5V12l3 2"></path></svg>';
-const ARROW =
-  '<svg class="cw-btn__arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
-  'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>';
+const CLOCK_ICON = iconSVG("clock", 16);
 
+/** The booking's date tile: the shared part (parts.ts), dimmed for a visit that is behind her. */
 function dateTile(c: ApptCard, large = false): string {
-  const cls = `cw-date${large ? " cw-date--lg" : ""}${c.upcoming ? "" : " cw-date--past"}`;
-  if (!c.tile) return `<span class="${cls}" aria-hidden="true"><span class="cw-date__day">·</span></span>`;
-  return (
-    `<span class="${cls}" aria-hidden="true">` +
-    `<span class="cw-date__wk">${escapeHtml(c.tile.wk)}</span>` +
-    `<span class="cw-date__day">${escapeHtml(c.tile.day)}</span>` +
-    `<span class="cw-date__mon">${escapeHtml(c.tile.mon)}</span></span>`
-  );
+  return dateTileHTML(c.tile, { large, past: !c.upcoming });
 }
 
 function chipHTML(c: ApptCard, extraClass = ""): string {
-  return c.chip
-    ? `<span class="cw-chip cw-chip--${c.chip.tone}${extraClass ? " " + extraClass : ""}">${escapeHtml(c.chip.label)}</span>`
-    : "";
+  return c.chip ? partChipHTML(c.chip.label, c.chip.tone, extraClass) : "";
 }
 
 function spoken(c: ApptCard): string {
   return [c.service, c.longDay ? `on ${c.longDay}` : ""].filter(Boolean).join(" ");
 }
 
-/** The card's own buttons: from `actions`, and only from `actions`. */
-function cardButtons(c: ApptCard, size: "sm" | "md" = "sm", primaryFirst = false): string[] {
+/**
+ * The row's own buttons: from `actions`, and only from `actions`. account-elevation: Pay is the one outlined
+ * button (a bill); Reschedule and Cancel are quiet underlined links (D10). `pay: false` = Overview's "Also coming
+ * up", where each bill is paid from "Needs you" instead (one Pay per bill per page).
+ */
+function cardButtons(c: ApptCard, o: { pay?: boolean } = {}): string[] {
   const a = c.actions;
-  const cls = (primary: boolean) =>
-    `cw-btn ${primary ? "cw-btn--primary" : "cw-btn--secondary"}${size === "sm" ? " cw-btn--sm" : ""}`;
   const out: string[] = [];
   const id = escapeHtml(c.id);
-  if (a.canPayBalance && c.due > 0) {
+  if (o.pay !== false && a.canPayBalance && c.due > 0) {
     out.push(
-      `<button type="button" class="${cls(primaryFirst && out.length === 0)}" data-cw-action="pay" data-cw-appt="${id}" ` +
+      `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-action="pay" data-cw-appt="${id}" ` +
         `aria-label="${escapeHtml(`Pay ${eur(c.due)} for ${spoken(c)}`)}">Pay ${escapeHtml(eur(c.due))}</button>`,
     );
   }
   if (c.upcoming && a.canReschedule) {
     out.push(
-      `<button type="button" class="${cls(primaryFirst && out.length === 0)}" data-cw-action="reschedule" data-cw-appt="${id}" ` +
+      `<button type="button" class="cw-btn cw-btn--quiet" data-cw-action="reschedule" data-cw-appt="${id}" ` +
         `aria-label="${escapeHtml(`Reschedule ${spoken(c)}`)}">Reschedule</button>`,
     );
   }
   if (c.upcoming && a.canCancel) {
     out.push(
-      `<button type="button" class="${cls(false)}" data-cw-action="cancel" data-cw-appt="${id}" ` +
+      `<button type="button" class="cw-btn cw-btn--quiet" data-cw-action="cancel" data-cw-appt="${id}" ` +
         `aria-label="${escapeHtml(`Cancel ${spoken(c)}`)}">Cancel</button>`,
     );
   }
   return out;
 }
 
+/** The server's reason / the late-window sentence, as inline lines (a row's sub line, the next-visit card). */
 function reasonHTML(c: ApptCard): string {
   if (!c.upcoming) return "";
   const parts: string[] = [];
   if (c.actions.lateWindow) {
-    parts.push(`<p class="cw-reason">${CLOCK_ICON}<span>${escapeHtml(LATE_WINDOW_SENTENCE)}</span></p>`);
+    parts.push(`<span class="cw-reason">${CLOCK_ICON}<span>${escapeHtml(LATE_WINDOW_SENTENCE)}</span></span>`);
     if (c.actions.contact) {
-      parts.push(`<p class="cw-reason"><span>${linkifyPhones(c.actions.contact)}</span></p>`);
+      parts.push(`<span class="cw-reason"><span>${linkifyPhones(c.actions.contact)}</span></span>`);
     }
   } else if (!c.actions.canReschedule && c.actions.reason) {
-    parts.push(`<p class="cw-reason">${CLOCK_ICON}<span>${linkifyPhones(c.actions.reason)}</span></p>`);
+    parts.push(`<span class="cw-reason">${CLOCK_ICON}<span>${linkifyPhones(c.actions.reason)}</span></span>`);
   }
   return parts.join("");
 }
 
-/** The booking card used on Bookings and in Overview's "Also coming up". */
-export function apptCardHTML(c: ApptCard): string {
-  const buttons = cardButtons(c);
+/** "09:00 – 10:00 · Hugo's Hotel": the clock never wraps mid-range. Escaped. */
+function metaHTML(c: ApptCard): string {
+  return [c.clock ? `<span class="cw-nw">${escapeHtml(c.clock)}</span>` : "", c.venue ? escapeHtml(c.venue) : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * One booking as a ledger row (Bookings, Overview's "Also coming up"): date tile · brand (always, D7) · the
+ * treatment as a link to its page (stretched over the row; the buttons sit above it) · time and place · status
+ * chip and the server's actions. `pay: false` leaves Pay to "Needs you".
+ */
+export function apptCardHTML(c: ApptCard, o: { pay?: boolean } = {}): string {
+  const buttons = cardButtons(c, o);
+  const meta = metaHTML(c);
   const reason = reasonHTML(c);
-  const meta = [c.clock, c.venue].filter(Boolean).join(" · ");
-  const side =
-    `<div class="cw-appt__side">` +
-    chipHTML(c, "cw-appt__chip") +
-    (buttons.length ? `<div class="cw-actions cw-appt__actions">${buttons.join("")}</div>` : "") +
-    `</div>`;
-  return (
-    `<article class="cw-appt${c.upcoming ? "" : " cw-appt--past"}" data-cw-card="${escapeHtml(c.id)}">` +
-    dateTile(c) +
-    `<div class="cw-appt__main">` +
-    (c.showBrand ? `<span class="cw-label cw-appt__brand" ${M}>${escapeHtml(c.brand)}</span>` : "") +
-    `<h3 class="cw-appt__title" ${M}><a class="cw-appt__link" href="${escapeHtml(c.href)}">${escapeHtml(c.service)}` +
-    (c.longDay ? `<span class="cw-vh">, ${escapeHtml(c.longDay)}</span>` : "") +
-    `</a></h3>` +
-    (meta ? `<p class="cw-appt__meta" ${M}>${escapeHtml(meta)}</p>` : "") +
-    `</div>` +
-    side +
-    (reason ? `<div class="cw-appt__foot">${reason}</div>` : "") +
-    `</article>`
+  return rowHTML({
+    leadHTML: dateTile(c),
+    label: c.brand,
+    titleHTML:
+      `<a class="cw-appt__link" href="${escapeHtml(c.href)}" ${M}>${escapeHtml(c.service)}` +
+      (c.longDay ? `<span class="cw-vh">, ${escapeHtml(c.longDay)}</span>` : "") +
+      `</a>`,
+    subHTML: (meta ? `<span class="cw-appt__meta" ${M}>${meta}</span>` : "") + reason,
+    actionsHTML: chipHTML(c, "cw-appt__chip") + buttons.join(""),
+    cls: `cw-appt cw-row--hover${c.upcoming ? "" : " cw-appt--past"}`,
+    attrs: `role="listitem" data-cw-card="${escapeHtml(c.id)}"`,
+  });
+}
+
+/** A list of booking rows. */
+function apptListHTML(cards: ApptCard[], o: { pay?: boolean } = {}): string {
+  return rowsHTML(
+    cards.map((c) => apptCardHTML(c, o)),
+    'role="list"',
   );
 }
 
@@ -310,6 +334,14 @@ export interface PortalModel extends PanelModel {
   siteBrand: string;
   /** Where "book" goes on this brand. */
   bookHref: string;
+  /** The host gave a booking door (`bookHref`): Bookings' hero carries the brand's Book button only then. */
+  bookHrefGiven: boolean;
+  /**
+   * The mount's Refer a friend figures (`referLadder` per friend in cents, `referFriendOffer` the friend's offer):
+   * Overview's Refer row words its headline from them through the referral.ts helpers. Absent = "Refer a friend".
+   */
+  referLadder: Array<{ friend: number; cents: number }> | null;
+  referFriendOffer: unknown;
   /** A phone for the error block, when the host gave one. */
   contactPhone: string;
   upcomingCards: ApptCard[];
@@ -362,6 +394,9 @@ export interface PortalExtra {
   contactPhone?: string;
   now?: Date;
   referRail?: boolean;
+  /** The mount's `referLadder` / `referFriendOffer` (Overview's Refer row headline). */
+  referLadder?: Array<{ friend: number; cents: number }> | null;
+  referFriendOffer?: unknown;
   circleRail?: boolean;
   /** ADDENDUM KIT-6: the Overview place (default true). */
   circleOverview?: boolean;
@@ -398,6 +433,9 @@ export function buildPortalModel(session: unknown, view: PortalView, extra: Port
     firstName: first,
     siteBrand,
     bookHref: extra.bookHref || "/",
+    bookHrefGiven: Boolean(extra.bookHref),
+    referLadder: Array.isArray(extra.referLadder) ? extra.referLadder : null,
+    referFriendOffer: extra.referFriendOffer ?? null,
     contactPhone: extra.contactPhone || "",
     upcomingCards,
     pastCards,
@@ -442,15 +480,10 @@ export function skeletonHTML(view: PortalView): string {
   const card = (h: number) => `<span class="cw-skel cw-skel--card" style="height:${h}px"></span>`;
   const rows =
     view === "home"
-      ? card(340) + `<div class="cw-list">${card(104)}${card(104)}</div>`
-      : `<div class="cw-list">${card(104)}${card(104)}${card(104)}</div>`;
+      ? `<div class="cw-two">${card(300)}${card(300)}</div><div class="cw-rows">${card(100)}${card(100)}</div>`
+      : `<div class="cw-rows">${card(100)}${card(100)}${card(100)}</div>`;
   return `<p class="cw-vh">Loading ${escapeHtml(what)}…</p>${rows}`;
 }
-
-const CALENDAR_ICON =
-  '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-  'stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"></rect>' +
-  '<path d="M3.5 9.5h17M8 3v4M16 3v4M12 13v4M10 15h4"></path></svg>';
 
 /** The door to this brand's own booking, worded for the brand. */
 export function bookCtaLabel(siteBrand: string): string {
@@ -462,13 +495,29 @@ export function bookCtaLabel(siteBrand: string): string {
   return "Book a treatment";
 }
 
-function emptyVisitsHTML(m: PortalModel, title: string, text: string): string {
+/** The empty form (foundation part `.cw-empty`): an invitation to this brand's own booking door. */
+function emptyVisitsHTML(m: PortalModel, title: string, text: string, extraClass = ""): string {
   return (
-    `<section class="cw-empty cw-rise">` +
-    `<span class="cw-empty__icon">${CALENDAR_ICON}</span>` +
+    `<section class="cw-empty cw-rise${extraClass ? ` ${extraClass}` : ""}">` +
+    `<span class="cw-empty__icon">${iconSVG("cal", 26)}</span>` +
     `<h2 class="cw-t2">${escapeHtml(title)}</h2>` +
     `<p class="cw-empty__text">${escapeHtml(text)}</p>` +
     `<a class="cw-btn cw-btn--primary" href="${escapeHtml(m.bookHref)}">${escapeHtml(bookCtaLabel(m.siteBrand))}</a>` +
+    `</section>`
+  );
+}
+
+/**
+ * A section with the parts' head (`.cw-section__head` / `h2.cw-section__title` + count + the link on the right),
+ * labelled by its title's id: the ids (`cw-needs-title`, `cw-upcoming-title` …) are kept from before the rebuild.
+ */
+function sectionWithId(id: string, title: string, bodyHTML: string, o: { count?: number; moreHTML?: string; cls?: string } = {}): string {
+  return (
+    `<section class="cw-section cw-rise${o.cls ? ` ${o.cls}` : ""}" aria-labelledby="${id}">` +
+    `<div class="cw-section__head"><h2 class="cw-section__title" id="${id}">${escapeHtml(title)}` +
+    (o.count !== undefined ? `<span class="cw-section__count">${o.count}</span>` : "") +
+    `</h2>${o.moreHTML ?? ""}</div>` +
+    bodyHTML +
     `</section>`
   );
 }
@@ -484,6 +533,10 @@ export function greetingFor(now: Date = new Date()): string {
   return "Good evening";
 }
 
+/**
+ * The next visit, as the white card beside the greeting: status, date tile, brand (D7), the treatment as a link,
+ * the day and clock, the place, the countdown, the server's 24-hour / phone sentence, its buttons, View booking.
+ */
 function nextVisitHTML(c: ApptCard, now: Date): string {
   const a = c.actions;
   // One primary: Pay > Reschedule > Confirm. The next one down is secondary.
@@ -502,20 +555,24 @@ function nextVisitHTML(c: ApptCard, now: Date): string {
         `data-cw-appt="${escapeHtml(c.id)}" aria-label="${escapeHtml(b.aria)}">${escapeHtml(b.label)}</button>`,
     )
     .join("");
-  const details = `<a class="cw-btn cw-btn--quiet" href="${escapeHtml(c.href)}">View booking</a>`;
   const rel = c.upcoming && c.startIso ? untilPhrase(c.startIso, now) : "";
-  const where = [c.venue, c.showBrand ? c.brand : ""].filter(Boolean).join(" · ");
+  const when = [c.longDay ? escapeHtml(c.longDay) : "", c.clock ? `<span class="cw-nw">${escapeHtml(c.clock)}</span>` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const reason = reasonHTML(c);
   return (
-    `<section class="cw-next cw-rise" aria-labelledby="cw-next-title">` +
+    `<section class="cw-next" aria-labelledby="cw-next-title">` +
     `<div class="cw-next__top"><h2 class="cw-label" id="cw-next-title">Your next visit</h2>${chipHTML(c)}</div>` +
     `<div class="cw-next__row">${dateTile(c, true)}<div class="cw-next__text">` +
+    (c.brand ? `<span class="cw-label cw-next__brand" ${M}>${escapeHtml(c.brand)}</span>` : "") +
     `<p class="cw-next__title" ${M}><a class="cw-next__link" href="${escapeHtml(c.href)}">${escapeHtml(c.service)}</a></p>` +
-    (c.longDay ? `<p class="cw-next__when" ${M}>${escapeHtml(c.longDay)}</p>` : "") +
-    `<p class="cw-next__where" ${M}>${escapeHtml([c.clock, where].filter(Boolean).join(" · "))}</p>` +
-    (rel ? `<p class="cw-next__rel">${escapeHtml(rel.charAt(0).toUpperCase() + rel.slice(1))}</p>` : "") +
+    (when ? `<p class="cw-next__when" ${M}>${when}</p>` : "") +
+    (c.venue ? `<p class="cw-next__where" ${M}>${escapeHtml(c.venue)}</p>` : "") +
+    (rel ? `<p class="cw-next__rel">${CLOCK_ICON}<span>${escapeHtml(rel.charAt(0).toUpperCase() + rel.slice(1))}</span></p>` : "") +
     `</div></div>` +
-    reasonHTML(c) +
-    `<div class="cw-actions">${btns}${details}</div>` +
+    (reason ? `<div class="cw-next__reason">${reason}</div>` : "") +
+    (btns ? `<div class="cw-actions">${btns}</div>` : "") +
+    `<div class="cw-next__foot">${tlinkHTML("View booking", c.href)}</div>` +
     `</section>`
   );
 }
@@ -570,64 +627,146 @@ export function needsYou(m: PortalModel, excludeId = ""): NeedRow[] {
   return out.slice(0, 3);
 }
 
-const DUE_ICON =
-  '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-  'stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"></rect><path d="M3 10.5h18M7 15h3"></path></svg>';
-const TIME_ICON = CLOCK_ICON.replace('width="16" height="16"', 'width="18" height="18"').replace('stroke-width="1.25"', 'stroke-width="1.5"');
-const WALLET_ICON =
-  '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" ' +
-  'stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"></path><rect x="4" y="8" width="16.5" height="11" rx="2.5"></rect>' +
-  '<path d="M16 13.5h1.5"></path></svg>';
-
 function needsHTML(rows: NeedRow[]): string {
   if (!rows.length) return "";
-  return (
-    `<section class="cw-section cw-rise" aria-labelledby="cw-needs-title">` +
-    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-needs-title">Needs you</h2></div>` +
-    `<div class="cw-needs">` +
-    rows
-      .map(
-        (r) =>
-          `<div class="cw-need">` +
-          `<span class="cw-need__icon${r.calm ? " cw-need__icon--calm" : ""}">${r.action === "pay" ? DUE_ICON : TIME_ICON}</span>` +
-          `<div class="cw-need__text"><p class="cw-need__title" ${M}>${escapeHtml(r.title)}</p>` +
-          `<p class="cw-need__sub" ${M}>${escapeHtml(r.sub)}</p></div>` +
-          `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-action="${r.action}" ` +
-          `data-cw-appt="${escapeHtml(r.card.id)}" aria-label="${escapeHtml(`${r.label} — ${spoken(r.card)}`)}">${escapeHtml(r.label)}</button>` +
-          `</div>`,
-      )
-      .join("") +
-    `</div></section>`
+  const html = rows.map((r) =>
+    rowHTML({
+      leadHTML: iconTileHTML(r.action === "pay" ? "pay" : "clock", { due: !r.calm }),
+      titleHTML: `<span ${M}>${escapeHtml(r.title)}</span>`,
+      subHTML: `<span ${M}>${escapeHtml(r.sub)}</span>`,
+      actionsHTML:
+        `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-action="${r.action}" ` +
+        `data-cw-appt="${escapeHtml(r.card.id)}" aria-label="${escapeHtml(`${r.label} — ${spoken(r.card)}`)}">${escapeHtml(r.label)}</button>`,
+      cls: `cw-need${r.calm ? " cw-need--calm" : ""}`,
+    }),
   );
+  return sectionWithId("cw-needs-title", "Needs you", needCardHTML(html));
 }
 
-/** "€85.00 credit · 2 gift cards · 4 of 6 sessions left" — or "" when there is no value. */
+/**
+ * What the appointment reads say is owed: every bill "Needs you" would offer (upcoming and past, the server's
+ * `canPayBalance` with a balance), summed. Feeds the hero's "to pay" pill. Can differ from Payments, which also
+ * reads invoices (ARCHITECTURE §5).
+ */
+export function overviewDue(m: Pick<PortalModel, "upcomingCards" | "pastCards">): { total: number; count: number } {
+  const bills = [...m.upcomingCards, ...m.pastCards].filter((c) => c.actions.canPayBalance && c.due > 0);
+  const total = Math.round(bills.reduce((s, c) => s + c.due, 0) * 100) / 100;
+  return { total, count: bills.length };
+}
+
+/* ── Overview: the wallet summary (account-elevation D6) ───────────────── */
+
+export interface WalletFigures {
+  /** "in balance and gift cards": account credit + this site's gift cards (walletTotal). */
+  total: number;
+  credit: number;
+  /** Gift cards with something left that this site can take. */
+  cards: { count: number; total: number };
+  /** Packages with sessions left, summed across ALL of them (D6; the old line read the first package only). */
+  packages: { count: number; left: number; total: number | null };
+  /** The live gift card that ends first. */
+  soonest: { amount: number; until: string } | null;
+}
+
+/** A gift card counts here when it is this site's family's, or names no brand (records.ts walletTotal's rule). */
+function spendableHere(g: { brand?: string | null; brandKey?: string | null }, family: string): boolean {
+  if (!family) return true;
+  const label = g.brandKey || g.brand || "";
+  return !label || referFamily(label) === family;
+}
+
+/** A package that still counts: anything the server has not marked expired or cancelled. */
+function packageCounts(p: { status: string; sessionsLeft: number | null }): boolean {
+  return p.status !== "EXPIRED" && p.status !== "CANCELLED" && p.sessionsLeft !== null && p.sessionsLeft > 0;
+}
+
+/** The figures of Overview's wallet card, all from the wallet reads the page already makes. */
+export function walletFigures(w: WalletModel, siteBrand = "", now: Date = new Date()): WalletFigures {
+  const family = referFamily(siteBrand);
+  const live = w.giftCards.filter((g) => g.balance > 0 && spendableHere(g, family));
+  const cardsTotal = Math.round(live.reduce((s, g) => s + g.balance, 0) * 100) / 100;
+  const packs = w.packages.filter(packageCounts);
+  const left = packs.reduce((s, p) => s + (p.sessionsLeft ?? 0), 0);
+  const allTotals = packs.every((p) => p.sessionsTotal !== null && p.sessionsTotal > 0);
+  const total = allTotals ? packs.reduce((s, p) => s + (p.sessionsTotal ?? 0), 0) : null;
+  const t = now.getTime();
+  const dated = live
+    .map((g) => ({ g, ms: g.expiresAt ? Date.parse(g.expiresAt) : NaN }))
+    .filter((x) => Number.isFinite(x.ms) && x.ms > t)
+    .sort((a, b) => a.ms - b.ms)[0];
+  return {
+    total: walletTotal(w, siteBrand),
+    credit: Math.max(0, w.credit),
+    cards: { count: live.length, total: cardsTotal },
+    packages: { count: packs.length, left, total: packs.length ? total : null },
+    soonest: dated && dated.g.expiresAt ? { amount: dated.g.balance, until: plainDate(dated.g.expiresAt) } : null,
+  };
+}
+
+/**
+ * "€85.00 credit · 2 gift cards · 13 of 16 sessions left" — or "" when there is no value. Sessions are summed
+ * across every package that still has some (D6).
+ */
 export function walletSummary(w: WalletModel | null): string {
   if (!w || w.isEmpty) return "";
   const bits: string[] = [];
   if (w.credit > 0) bits.push(`${eur(w.credit)} credit`);
   const live = w.giftCards.filter((g) => g.balance > 0);
   if (live.length) bits.push(`${live.length} gift card${live.length === 1 ? "" : "s"}`);
-  const pack = w.packages.find((p) => p.sessionsLeft !== null && (p.sessionsLeft ?? 0) > 0);
-  if (pack) {
-    bits.push(
-      pack.sessionsTotal !== null
-        ? `${pack.sessionsLeft} of ${pack.sessionsTotal} sessions left`
-        : `${pack.sessionsLeft} sessions left`,
-    );
+  const f = walletFigures(w);
+  if (f.packages.count) {
+    bits.push(f.packages.total !== null ? `${f.packages.left} of ${f.packages.total} sessions left` : `${f.packages.left} sessions left`);
   }
   return bits.join(" · ");
 }
 
-function walletStripHTML(w: WalletModel | null): string {
-  const text = walletSummary(w);
-  if (!text) return "";
+const WALLET_HREF = "/account/wallet";
+
+/** "Spa balance" (the site's short brand name; the canvas's "{Brand} balance"). */
+function balanceLabel(siteBrand: string): string {
+  const short = siteBrand.replace(/^carisma\s+/i, "").trim();
+  return short ? `${short} balance` : "Balance";
+}
+
+/** Overview's wallet card: total, balance, gift cards, packages (D6), the soonest expiry, Wallet →. */
+function walletCardHTML(w: WalletModel | null, siteBrand: string, now: Date): string {
+  if (!w) return "";
+  const head = `<h2 class="cw-label" id="cw-ov-wallet-title">Your wallet</h2>`;
+  const open = `<section class="cw-card cw-ov-wallet cw-rise" aria-labelledby="cw-ov-wallet-title">${head}`;
+  if (w.isEmpty) {
+    // The kit's own empty-wallet words (records.ts walletHTML).
+    return (
+      open +
+      `<div class="cw-ov-wallet__empty">${iconTileHTML("gift", { round: true })}` +
+      `<p class="cw-t3">No credit or gift cards yet</p>` +
+      `<p class="cw-sub">Gift cards, treatment packages and account credit will appear here, ready to spend.</p></div>` +
+      `<div class="cw-ov-wallet__foot">${tlinkHTML("Buy a gift card", "/gifts")}</div></section>`
+    );
+  }
+  const f = walletFigures(w, siteBrand, now);
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  const lines = [
+    f.credit > 0 ? lineHTML("wallet", `<span class="cw-t3">${escapeHtml(balanceLabel(siteBrand))}</span>`, amountHTML(eur(f.credit))) : "",
+    f.cards.count ? lineHTML("gift", `<span class="cw-t3">${escapeHtml(n(f.cards.count, "gift card"))}</span>`, amountHTML(eur(f.cards.total))) : "",
+    f.packages.count
+      ? lineHTML(
+          "spark",
+          `<span class="cw-t3">${escapeHtml(n(f.packages.count, "package"))}</span>`,
+          `<span class="cw-amount" ${M}>${escapeHtml(`${f.packages.left} session${f.packages.left === 1 ? "" : "s"} left`)}</span>`,
+        )
+      : "",
+  ].join("");
+  // The hero figure is money: a member holding only sessions has none to show, and "€0.00" above them reads as a loss.
+  const big = f.total > 0 ? bigNumberHTML(eur(f.total), "in balance and gift cards", { col: true }) : "";
+  const soon = f.soonest
+    ? noteHTML(escapeHtml(`Soonest to use: ${eur(f.soonest.amount)} gift card, valid until ${f.soonest.until}.`))
+    : "";
   return (
-    `<a class="cw-strip cw-rise" href="/account/wallet">` +
-    `<span class="cw-strip__icon">${WALLET_ICON}</span>` +
-    `<span class="cw-strip__text"><span class="cw-strip__label">Your wallet</span>` +
-    `<span class="cw-strip__value" ${M}>${escapeHtml(text)}</span></span>` +
-    `<span class="cw-strip__arrow" aria-hidden="true">${ARROW.replace('class="cw-btn__arrow" ', "")}</span></a>`
+    open +
+    big +
+    (lines ? `<div class="cw-ov-wallet__lines">${lines}</div>` : "") +
+    soon +
+    `<div class="cw-ov-wallet__foot">${tlinkHTML("Wallet", WALLET_HREF)}</div></section>`
   );
 }
 
@@ -645,79 +784,143 @@ export function circleSlotHTML(
   return m.circleRail && place ? `<div class="cw-circle-slot" data-cw-circle-slot="${where}" hidden></div>` : "";
 }
 
+/** The Circle slot (7/12, filled by browser.ts) beside the wallet card (5/12; the whole row while the slot is hidden). */
+function circleAndWalletHTML(m: PortalModel): string {
+  const slot = circleSlotHTML(m, "home");
+  const wallet = walletCardHTML(m.wallet, m.siteBrand, m.now);
+  return slot || wallet ? `<div class="cw-ov-pair">${slot}${wallet}</div>` : "";
+}
+
+/** "Give €20. Get up to €100." from the mount's figures (referral.ts helpers, refer.ts's wording); else "". */
+export function referHeadline(m: Pick<PortalModel, "referLadder" | "referFriendOffer">): string {
+  const offer = readFriendOffer(m.referFriendOffer);
+  const ladder = (m.referLadder ?? []).filter((s) => s && Number.isFinite(s.cents) && s.cents >= 0);
+  const total = ladder.reduce((a, s) => a + Math.round(s.cents), 0);
+  if (!offer && !(total > 0)) return "";
+  const give = offerHeadline(offer);
+  const giveAmount = offer?.type === "AMOUNT_OFF" && offer.valueCents ? euroShort(offer.valueCents) : null;
+  return [giveAmount ? `Give ${giveAmount}.` : give ? `Give ${give}.` : "Give a gift.", total > 0 ? `Get up to ${euroShort(total)}.` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Overview's Refer a friend row: only where the rail lists Refer a friend. The whole row is one link. */
+function referRowHTML(m: PortalModel): string {
+  const onRail = sectionsFor("home", m.siteBrand, m.referRail, false).some((s) => s.id === "refer");
+  if (!onRail) return "";
+  const head = referHeadline(m);
+  return rowHTML({
+    href: "/account/refer",
+    leadHTML: iconTileHTML("friends"),
+    titleHTML: escapeHtml(head || "Refer a friend"),
+    subHTML: head && m.siteBrand ? escapeHtml(`Share your link with a friend who is new to ${m.siteBrand}.`) : "",
+    actionsHTML: head ? `<span class="cw-tlink">Refer a friend${iconSVG("arrow", 15)}</span>` : `<span class="cw-tlink">${iconSVG("arrow", 15)}</span>`,
+    keep: !head,
+    cls: "cw-ov-refer cw-rise",
+  });
+}
+
+/** The hero's fact pills: the "to pay" pill (to Payments) when the appointment reads show something due. */
+function overviewPillsHTML(m: PortalModel): string {
+  const due = overviewDue(m);
+  if (!(due.total > 0)) return "";
+  const inner = `<b>${escapeHtml(`${eur(due.total)} to pay`)}</b>${due.count > 1 ? escapeHtml(` · ${due.count} items`) : ""}`;
+  return pillsHTML([pillHTML(inner, { href: "/account/payments", due: true })]);
+}
+
+function overviewHeroHTML(m: PortalModel, sideHTML: string): string {
+  const greet = greetingFor(m.now);
+  const titleHTML = m.firstName
+    ? `<span class="cw-nw">${escapeHtml(greet)},</span> <span class="cw-acc">${escapeHtml(m.firstName)}</span>`
+    : escapeHtml(greet);
+  return heroHTML({
+    eyebrow: "Your account",
+    title: portalTitle(m),
+    titleHTML,
+    subHTML: nextLede(m),
+    greetSlot: m.circleRail && m.circleOverview !== false,
+    extraHTML: overviewPillsHTML(m),
+    sideHTML,
+  });
+}
+
 export function overviewBodyHTML(m: PortalModel): string {
   if (m.upcomingState === "failed") {
     return (
-      errorBlockHTML("bookings", m.contactPhone) + needsHTML(needsYou(m)) + circleSlotHTML(m, "home") + walletStripHTML(m.wallet)
+      overviewHeroHTML(m, "") +
+      errorBlockHTML("bookings", m.contactPhone) +
+      needsHTML(needsYou(m)) +
+      circleAndWalletHTML(m) +
+      referRowHTML(m)
     );
   }
   const [next, ...rest] = m.upcomingCards;
   if (!next) {
-    const needs = needsHTML(needsYou(m));
     return (
-      emptyVisitsHTML(
+      overviewHeroHTML(
         m,
-        "Your next visit starts here.",
-        "This is where your visits, gift cards and membership will live.",
+        emptyVisitsHTML(m, "Your next visit starts here.", "This is where your visits, gift cards and membership will live.", "cw-ov-start"),
       ) +
-      needs +
-      circleSlotHTML(m, "home") +
-      walletStripHTML(m.wallet)
+      needsHTML(needsYou(m)) +
+      circleAndWalletHTML(m) +
+      referRowHTML(m)
     );
   }
   const also = rest.slice(0, 2);
   const alsoHTML = also.length
-    ? `<section class="cw-section cw-rise" aria-labelledby="cw-also-title">` +
-      `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-also-title">Also coming up</h2>` +
-      `<a class="cw-section__more" href="${ACCOUNT_BOOKINGS_HREF}">All bookings (${m.upcomingCards.length})${ARROW}</a></div>` +
-      `<div class="cw-list">${also.map(apptCardHTML).join("")}</div></section>`
+    ? sectionWithId("cw-also-title", "Also coming up", apptListHTML(also, { pay: false }), {
+        moreHTML: `<a class="cw-section__more" href="${ACCOUNT_BOOKINGS_HREF}">All bookings (${m.upcomingCards.length})${iconSVG("arrow", 15)}</a>`,
+      })
     : "";
   return (
-    nextVisitHTML(next, m.now) +
+    overviewHeroHTML(m, nextVisitHTML(next, m.now)) +
     needsHTML(needsYou(m, next.id)) +
-    circleSlotHTML(m, "home") +
+    circleAndWalletHTML(m) +
     alsoHTML +
-    walletStripHTML(m.wallet)
+    referRowHTML(m)
   );
 }
 
 /* ── Bookings ──────────────────────────────────────────────────────────── */
 
 export function bookingsBodyHTML(m: PortalModel): string {
-  const section = (id: string, title: string, cards: ApptCard[], count = true) =>
-    `<section class="cw-section cw-rise" aria-labelledby="cw-${id}-title">` +
-    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-${id}-title">${title}` +
-    (count ? `<span class="cw-section__count">${cards.length}</span>` : "") +
-    `</h2></div>` +
-    `<div class="cw-list">${cards.map(apptCardHTML).join("")}</div></section>`;
-
+  const emptyUpcoming = m.upcomingState !== "failed" && !m.upcomingCards.length;
+  const book =
+    m.bookHrefGiven && !emptyUpcoming
+      ? `<a class="cw-btn cw-btn--primary cw-btn--lg" href="${escapeHtml(m.bookHref)}">${escapeHtml(bookCtaLabel(m.siteBrand))}</a>`
+      : "";
+  const hero = heroHTML({ eyebrow: "Visits", title: "Your bookings", subHTML: nextLede(m), sideHTML: book, variant: "slim" });
   const upcoming =
     m.upcomingState === "failed"
       ? errorBlockHTML("bookings", m.contactPhone)
       : m.upcomingCards.length
-        ? section("upcoming", "Upcoming", m.upcomingCards)
+        ? sectionWithId("cw-upcoming-title", "Upcoming", apptListHTML(m.upcomingCards), { count: m.upcomingCards.length })
         : emptyVisitsHTML(m, "Nothing booked yet", "When you book, your visits appear here — with everything you can change.");
   const past =
     m.pastState === "failed"
       ? `<section class="cw-section"><div class="cw-section__head"><h2 class="cw-section__title">Past</h2></div>${errorBlockHTML("past visits", m.contactPhone)}</section>`
       : m.pastCards.length
-        ? section("past", "Past", m.pastCards)
+        ? sectionWithId("cw-past-title", "Past", apptListHTML(m.pastCards), { count: m.pastCards.length })
         : "";
-  return upcoming + past;
+  return hero + upcoming + past;
 }
 
 /* ── Details ───────────────────────────────────────────────────────────── */
 
 export function detailsBodyHTML(m: PortalModel): string {
-  const fact = (label: string, value: string) =>
-    `<div class="cw-fact"><dt class="cw-label">${label}</dt><dd class="cw-fact__value" ${M}>${escapeHtml(value || "—")}</dd></div>`;
+  const v = (s: string) => escapeHtml(s || "—");
   return (
-    `<section class="cw-card cw-rise"><dl class="cw-facts">` +
-    fact("Name", m.name) +
-    fact("Mobile", m.phone) +
-    fact("Email", m.emailMasked) +
-    `</dl>` +
-    `<p class="cw-fine cw-prose cw-details__note">To change these, ask the team at the desk — this page is your record, not a form.</p>` +
+    heroHTML({ eyebrow: "You", title: "Your details", variant: "slim" }) +
+    `<section class="cw-card cw-details cw-rise" aria-label="Your details">` +
+    dlHTML(
+      [
+        { label: "Name", valueHTML: v(m.name) },
+        { label: "Mobile", valueHTML: v(m.phone) },
+        { label: "Email", valueHTML: v(m.emailMasked) },
+      ],
+      3,
+    ) +
+    noteHTML(escapeHtml("To change these, ask the team at the desk — this page is your record, not a form."), "user") +
     `</section>` +
     // Carisma Circle (W4): comfort, birthday, WhatsApp booking updates — hidden and
     // empty until the member's own B4 reads answer live (browser.ts fills it).
@@ -742,6 +945,10 @@ export function portalTitle(m: PortalModel): string {
   return m.firstName ? `${greet}, ${m.firstName}` : `${greet}`;
 }
 
+/**
+ * The page in the shell. account-elevation: every body here draws its own hero band (`heroHTML`, which carries
+ * the h1 and the lede), so the shell draws no page head; `title` / `lede` stay for a body without one.
+ */
 export function accountPortalHTML(model: PortalModel): string {
   const view = model.view;
   let body = "";
