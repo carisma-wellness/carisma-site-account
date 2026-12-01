@@ -339,6 +339,10 @@ export const PORTAL_BASE_CSS = `
   outline-offset: 3px;
 }
 .carisma-portal .cw-title:focus-visible { outline: none; }
+/* WP7: after a re-render the page title (or a section title) takes focus and the browser scrolls it into view; the
+   margin keeps it clear of each site's fixed header (desk: the 110 px wrapper padding the sites set to clear it;
+   below 1024: Slimming's 158 px phone header, the tallest). */
+.carisma-portal :is(.cw-title, .cw-section__title) { scroll-margin-top: 120px; }
 
 /* ── Buttons: ONE filled (metal), ONE outlined, the text link with an arrow, the quiet underlined link ── */
 .carisma-portal .cw-btn {
@@ -939,8 +943,11 @@ export const PORTAL_BASE_CSS = `
 .carisma-portal .cw-skel {
   display: block;
   border-radius: 14px;
-  background: linear-gradient(90deg, ${A("tint2")} 0%, ${MIX("g0", 90)} 50%, ${A("tint2")} 100%);
+  /* WP7: a touch of the brand's deep tone and a hairline, so the shapes read on every ground (tint2 alone was
+     nearly invisible on the Spa and Slimming grounds: the page looked empty while it loaded). */
+  background: linear-gradient(90deg, color-mix(in srgb, ${A("deep")} 13%, ${A("tint2")}) 0%, color-mix(in srgb, ${A("deep")} 4%, ${A("g0")}) 50%, color-mix(in srgb, ${A("deep")} 13%, ${A("tint2")}) 100%);
   background-size: 200% 100%;
+  box-shadow: inset 0 0 0 1px ${MIX("deep", 10)};
   animation: cw-shimmer 1.4s ease-in-out infinite;
 }
 .carisma-portal .cw-skel--line { height: 12px; border-radius: 6px; }
@@ -1131,6 +1138,7 @@ export const PORTAL_BASE_CSS = `
 
 /* ── The frame below a desk, and the phone (760) ─────────────────────── */
 @media (max-width: 1023.98px) {
+  .carisma-portal :is(.cw-title, .cw-section__title) { scroll-margin-top: 172px; }
   .carisma-portal { padding: 20px 16px 56px; }
 }
 @media (max-width: 760px) {
@@ -1144,8 +1152,6 @@ export const PORTAL_BASE_CSS = `
   .carisma-portal :is(.cw-two, .cw-half) { grid-template-columns: minmax(0, 1fr); }
   /* Full-width buttons on a phone. width, not flex-basis: some action rows are columns, where a 100% basis is a height. */
   .carisma-portal .cw-actions > .cw-btn:not(.cw-btn--quiet):not(.cw-btn--danger) { flex: 1 1 auto; width: 100%; }
-  /* A row of buttons never runs off a phone: any action row wraps (pages not rebuilt yet included). */
-  .carisma-portal .cw-main :is(.cw-actions, [class*="__actions"]) { flex-wrap: wrap; }
   .carisma-portal .cw-row { flex-wrap: wrap; gap: 12px 14px; padding: 16px 18px; }
   .carisma-portal .cw-row__actions { flex: 1 1 100%; flex-wrap: wrap; }
   .carisma-portal .cw-row__actions > .cw-btn:not(.cw-btn--quiet):not(.cw-btn--danger) { flex: 1; }
