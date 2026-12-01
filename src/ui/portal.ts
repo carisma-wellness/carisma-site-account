@@ -890,13 +890,14 @@ export function bookingsBodyHTML(m: PortalModel): string {
   const hero = heroHTML({ eyebrow: "Visits", title: "Your bookings", subHTML: nextLede(m), sideHTML: book, variant: "slim" });
   const upcoming =
     m.upcomingState === "failed"
-      ? errorBlockHTML("bookings", m.contactPhone)
+      ? // WP7: the failed Upcoming block keeps its section head, as Past's does (the two read as a pair).
+        sectionWithId("cw-upcoming-title", "Upcoming", errorBlockHTML("bookings", m.contactPhone))
       : m.upcomingCards.length
         ? sectionWithId("cw-upcoming-title", "Upcoming", apptListHTML(m.upcomingCards), { count: m.upcomingCards.length })
         : emptyVisitsHTML(m, "Nothing booked yet", "When you book, your visits appear here — with everything you can change.");
   const past =
     m.pastState === "failed"
-      ? `<section class="cw-section"><div class="cw-section__head"><h2 class="cw-section__title">Past</h2></div>${errorBlockHTML("past visits", m.contactPhone)}</section>`
+      ? sectionWithId("cw-past-title", "Past", errorBlockHTML("past visits", m.contactPhone))
       : m.pastCards.length
         ? sectionWithId("cw-past-title", "Past", apptListHTML(m.pastCards), { count: m.pastCards.length })
         : "";
