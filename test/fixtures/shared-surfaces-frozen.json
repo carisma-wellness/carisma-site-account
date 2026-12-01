@@ -1,0 +1,97 @@
+{
+ "about": "sha256 + length of every surface outside the member account that the account rebuild must not change (test/fixtures/shared-surfaces.mjs). Re-freeze only for a reviewed change to a shared surface (lead's call).",
+ "frozen": {
+  "circlePartsCSS(\".x\")": {
+   "sha256": "037aa425803b143c2cf2af6453f6b49b9bbad34b631ef675fa87e7d4f14d8633",
+   "length": 15193
+  },
+  "ACCOUNT_PANEL_CSS": {
+   "sha256": "6915483a92845049f3c85225a80c929383294ea2a390cdee128340d3e4499ed9",
+   "length": 3671
+  },
+  "PANEL_CIRCLE_CSS": {
+   "sha256": "62262712bb4c2c01391c27eabe12f844b540da611b02b851d2149be105de4034",
+   "length": 21058
+  },
+  ":where(.cc) token block": {
+   "sha256": "76e63882fbe3ef7f9357ecffcb9fd51727d37b290a869a8dd546655db945ac05",
+   "length": 706
+  },
+  "accountPanelHTML · signed in, no Circle": {
+   "sha256": "804352b10287130135ac8e1456296b5854693158ea543a860771465342c8aac0",
+   "length": 1298
+  },
+  "accountPanelHTML · signed in, nothing booked": {
+   "sha256": "f8da04d3a785421181d7cddcb08e749266123b5e335e3546362e3c4e5f925fd2",
+   "length": 1050
+  },
+  "accountPanelHTML · signed in, Circle (summary)": {
+   "sha256": "04d27a5b76d2e92d9c511e59fffe9f52e0c8bcf56a3ace6881dcaa707cc304ee",
+   "length": 5573
+  },
+  "accountPanelHTML · signed in, Circle (summary with perks), posters": {
+   "sha256": "67a9af1e4eb411297a6415c5a28764a7b517e7cf263b7fa368bc8348e07ea38f",
+   "length": 4631
+  },
+  "accountPanelHTML · signed in, Circle, strict listing": {
+   "sha256": "802743924a352a5d35da446798c4431bb8c15b075c8bce10da0f29a51bbbcaff",
+   "length": 5784
+  },
+  "accountPanelHTML · signed in, left the Circle": {
+   "sha256": "e1125002af5ab38723e6e536c69c47e2403b723729ce76a04e68ebdb13c8f6b8",
+   "length": 2231
+  },
+  "accountPanelHTML · signed in, under the minimum age": {
+   "sha256": "6cfd23849086a055c0207a3892cd55e948d4101d1c26ad4eeccb2462811fc47e",
+   "length": 1585
+  },
+  "circlePanelRowHTML · summary": {
+   "sha256": "97cde59d51147a3bd496eb258312c6c13a7bda0fcfecb72202703292a1f2b96f",
+   "length": 3529
+  },
+  "circlePanelRowHTML · summary with perks, posters": {
+   "sha256": "0c474a8a2cff822a85480deba09c9e636a9ff5f3795f4429c2ca210af7f83922",
+   "length": 2587
+  },
+  "account mark · server (guest)": {
+   "sha256": "8efeb369b6ff01436507722e008e70f8c8279ec45c3aa1f758a3af236c658188",
+   "length": 449
+  },
+  "account mark · server, labelled": {
+   "sha256": "4fcd0a3b2a108e25510e1f096b64b930a54685a3f7a8f0b43a79f3a050ceab96",
+   "length": 515
+  },
+  "account mark · signed in, initials": {
+   "sha256": "422df95138067a13c1d8606244ed5fc1f9ae3ab86e98aa49ccb30418499ea27c",
+   "length": 98
+  },
+  "account mark · signed in, no initials": {
+   "sha256": "28fc4e1f2471cf69d61db51eea897170359bcee5f46fb5db8cced54bea6787e4",
+   "length": 192
+  },
+  "account mark · Circle mark (Level 3, 42%)": {
+   "sha256": "b67397ab040a0771aeebcdb9d014c0b8bf825dbc9ad95e3168c6860671646cd7",
+   "length": 558
+  },
+  "circleTrackHTML · Maria (account)": {
+   "sha256": "8311525f7e268d223b1a3a056e02fc6d51d5361d9f566b230c17e9ef846d47a0",
+   "length": 1347
+  },
+  "circleTrackHTML · Maria (menu, compact)": {
+   "sha256": "4b8f984faeca85fc3abef0db714b0da7f51d0d861d30a5ab856274851a72fa1b",
+   "length": 1414
+  },
+  "jewelSlotHTML · ruby 56px": {
+   "sha256": "f23b78f8cd62e1564afdc64173ca5f0beefbe48639796c8c0012cb063c3b967d",
+   "length": 418
+  },
+  "jewelSlotHTML · ruby 240px full": {
+   "sha256": "4cd5e594b46c1de7218b22b09758fa1566de1aae0dbb70f91743371333da12c5",
+   "length": 420
+  },
+  "jewelStillHTML · ruby 24px": {
+   "sha256": "3261da14ac0319044b21356d551ebb4ce38c79c9d43a10cf4973239b4b96e061",
+   "length": 373
+  }
+ }
+}
