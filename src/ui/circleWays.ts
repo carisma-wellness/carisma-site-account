@@ -14,6 +14,7 @@
  * points are awarded on the tap that opens the profile).
  */
 import { escapeHtml } from "./html.js";
+import { iconSVG } from "./icons.js";
 import {
   M,
   NB,
@@ -107,17 +108,15 @@ function maltaWeekday(iso: string): string {
   }
 }
 
-/** Board 10's line icons, one per card, in the site's gold ink (decorative). */
+/** The rows' line icons: the account's own set (icons.ts); Instagram has no drawing there, so it keeps the kit's. */
 const ICON = {
-  rebook:
-    '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M16 2.5v4M8 2.5v4M3 10h18M12 13v5M9.5 15.5h5"></path></svg>',
-  bag: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 8h13.6l-.9 12.5H6.1z"></path><path d="M9 8V6.6a3 3 0 0 1 6 0V8"></path></svg>',
-  pin: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-6.5-5.9-6.5-11a6.5 6.5 0 0 1 13 0c0 5.1-6.5 11-6.5 11z"></path><circle cx="12" cy="10.4" r="2.4"></circle></svg>',
-  friend:
-    '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.6"></circle><path d="M3 20v-.8a5.7 5.7 0 0 1 5.7-5.7h1.6a5.7 5.7 0 0 1 5.7 5.7v.8M19 8.5v5M16.5 11h5"></path></svg>',
+  rebook: iconSVG("cal", 20),
+  bag: iconSVG("gift", 20),
+  pin: iconSVG("spark", 20),
+  friend: iconSVG("friends", 20),
   insta:
-    '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"></rect><circle cx="12" cy="12" r="3.8"></circle><path d="M16.9 7.1h.01"></path></svg>',
-  star: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg>',
+    '<svg class="cw-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"></rect><circle cx="12" cy="12" r="3.8"></circle><path d="M16.9 7.1h.01"></path></svg>',
+  star: iconSVG("spark", 20),
 };
 
 interface EarnCard {
@@ -127,6 +126,8 @@ interface EarnCard {
   /** The ONE figure: its bold lead ("+€5.95") and the rest (" · 119 points"), as board 10 writes it. */
   bold: string;
   rest?: string;
+  /** The figure's points alone ("119 points"), drawn under the euro lead on the row's right. */
+  points?: number;
   sub: string;
   wide?: boolean;
   /** The card's own text action. */
@@ -134,18 +135,27 @@ interface EarnCard {
 }
 
 /** "+€5.95 · 119 points": the euro lead in bold, the points after it, never broken inside. */
-function money(lead: string, cents: number, points: number): { bold: string; rest: string } {
-  return { bold: `${lead}${creditText(cents)}`, rest: `${NB}·${NB}${pointsText(points)}` };
+function money(lead: string, cents: number, points: number): { bold: string; rest: string; points: number } {
+  return { bold: `${lead}${creditText(cents)}`, rest: `${NB}·${NB}${pointsText(points)}`, points };
 }
 
+/**
+ * One row of "More ways to earn" (account-elevation WP4: the approved canvas draws one card of rows, never lonely
+ * tiles): the line icon in its tile, the title, the line under it, and on the right the ONE figure (euro over points)
+ * or the row's own action. Same hook as before (`data-cw-circle-way`).
+ */
 function earnCardHTML(c: EarnCard): string {
+  const fig =
+    typeof c.points === "number"
+      ? `<span class="cw-amount cw-amount--pos cw-cc-earn__fig" ${M}>${escapeHtml(c.bold)}<small>${escapeHtml(pointsText(c.points))}</small></span>`
+      : `<span class="cw-amount cw-cc-earn__fig" ${M}>${escapeHtml(c.bold)}</span>`;
   return (
-    `<li class="cc-earn-card${c.wide ? " wide" : ""}" data-cw-circle-way="${escapeHtml(c.id)}">` +
-    `<i class="cc-earn-card__ic">${c.icon}</i>` +
-    `<p class="cc-earn-card__t">${escapeHtml(c.title)}</p>` +
-    (c.action ?? "") +
-    `<p class="cc-earn-card__fig" ${M}><b>${escapeHtml(c.bold)}</b>${escapeHtml(c.rest ?? "")}</p>` +
-    (c.sub ? `<p class="cc-earn-card__s" ${M}>${escapeHtml(c.sub)}</p>` : "") +
+    `<li class="cw-line cw-cc-earn__row" data-cw-circle-way="${escapeHtml(c.id)}">` +
+    `<span class="cw-ico" aria-hidden="true">${c.icon}</span>` +
+    `<div class="cw-cc-earn__text"><span class="cw-t3">${escapeHtml(c.title)}</span>` +
+    (c.sub ? `<span class="cw-sub" ${M}>${escapeHtml(c.sub)}</span>` : "") +
+    `</div>` +
+    `<div class="cw-line__end cw-cc-earn__end">${fig}${c.action ?? ""}</div>` +
     `</li>`
   );
 }
@@ -210,9 +220,9 @@ export function circleWaysCardsHTML(
       // Share opens Refer a friend (/refer): the warm message with the link, WhatsApp, email, text (referral-flow-20261124).
       // Copy my link stays for the bare URL.
       action:
-        `<span class="cc-earn-card__act cc-earn-card__acts">` +
-        `<a class="cc-earn-card__btn" href="/refer" data-cw-circle-share>Share</a>` +
-        (r.link ? `<button type="button" class="cc-earn-card__btn" data-cw-circle-copy="${escapeHtml(r.link)}">Copy my link</button>` : "") +
+        `<span class="cw-cc-earn__acts">` +
+        `<a class="cw-tlink" href="/refer" data-cw-circle-share>Share${iconSVG("arrow", 15)}</a>` +
+        (r.link ? `<button type="button" class="cw-btn cw-btn--quiet" data-cw-circle-copy="${escapeHtml(r.link)}">Copy my link</button>` : "") +
         `</span>`,
     });
   }
@@ -224,7 +234,7 @@ export function circleWaysCardsHTML(
       ...money("+", a.cents, a.points),
       sub: "when you tap Follow, once for each Carisma brand",
       wide: true,
-      action: instagramLinkHTML(a).replace('class="cc-ig"', 'class="cc-ig cc-earn-card__act"'),
+      action: instagramLinkHTML(a).replace('class="cc-ig"', 'class="cw-btn cw-btn--secondary cw-btn--sm cw-cc-earn__ig"'),
     });
   }
   for (const a of rest) cards.push({ id: a.id, icon: ICON.star, title: a.label, ...money("+", a.cents, a.points), sub: hintFor(a, m) });
@@ -232,11 +242,13 @@ export function circleWaysCardsHTML(
   const line = brandsLine(m.brands);
   const foot = opts.moneyLine ? `Every €1 you pay on eligible treatments${line ? ` at ${line}` : ""} earns credit too. ${REVIEWS_FOOTNOTE}` : REVIEWS_FOOTNOTE;
   return (
-    `<section class="cw-section cw-rise cc-earn" aria-labelledby="cw-circle-more-title" data-cw-circle="earn-cards">` +
+    `<section class="cw-section cw-rise cw-cc-earn" aria-labelledby="cw-circle-more-title" data-cw-circle="earn-cards">` +
     `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-more-title">More ways to earn</h2></div>` +
-    (cards.length ? `<ul class="cc-earn__grid" role="list">${cards.map(earnCardHTML).join("")}</ul>` : "") +
-    `<p class="cw-fine">${escapeHtml(foot)}</p>` +
+    `<div class="cw-card cw-cc-earn__card">` +
+    (cards.length ? `<ul class="cw-cc-earn__list" role="list">${cards.map(earnCardHTML).join("")}</ul>` : "") +
+    `<p class="cw-fine cw-cc-earn__foot">${escapeHtml(foot)}</p>` +
     `<p class="cw-circle-prefs__msg" role="status" aria-live="polite" data-cw-circle-copy-msg></p>` +
+    `</div>` +
     `</section>`
   );
 }
