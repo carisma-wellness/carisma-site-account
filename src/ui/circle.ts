@@ -786,7 +786,7 @@ export function circleWalletLineHTML(m: CircleModel | null, x: CircleExtras = {}
     `<div class="cw-cc-wallet__fig">` +
     `<p class="cw-label">Carisma credit</p>` +
     `<p class="cw-num cw-num--md cw-cc-bal" ${M}>${escapeHtml(creditText(m.creditCents))}</p>` +
-    `<p class="cw-sub cw-cc-read" ${M}>${escapeHtml(readingText(m, memberRate(m)))}</p>` +
+    `<p class="cw-sub cw-cc-read" ${M}>${readingTwoLinesHTML(readingText(m, memberRate(m)))}</p>` +
     `<p class="cw-fine cw-cc-cond">${withTermsHTML(conditionsText(m.brands), terms(x))}</p>` +
     `</div>` +
     `<a class="cw-tlink cw-cc-wallet__link" href="${CIRCLE_HREF}" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="wallet">Credit &amp; rewards${iconSVG("arrow", 15)}</a>` +

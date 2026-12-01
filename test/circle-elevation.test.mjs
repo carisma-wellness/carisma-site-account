@@ -183,7 +183,9 @@ test("Wallet credit card: small jewel, label, balance, reading, conditions with 
   const html = circleWalletLineHTML(m);
   assert.match(html, /<span class="cc-jw" data-cw-jewel data-gem="ruby"[^>]*data-k="small"/);
   assert.match(html, /<p class="cw-label">Carisma credit<\/p><p class="cw-num cw-num--md cw-cc-bal"[^>]*>€72\.40<\/p>/);
-  assert.ok(html.includes(`>${readingText(m, "")}<`) || html.includes("already in your account · 1,448 points"));
+  // The kit's reading (its dot becomes the line break on a phone).
+  assert.equal(readingText(m, ""), "already in your account · 1,448 points");
+  assert.match(html, /<p class="cw-sub cw-cc-read"[^>]*>already in your account<span class="cw-cc-dot"> · <\/span>1,448 points<\/p>/);
   assert.match(html, /data-cw-circle-terms>Terms<\/a>/);
   assert.match(html, /<a class="cw-tlink cw-cc-wallet__link" href="\/account\/rewards" data-cw-qc="carisma-circle-v2-20261117" data-cw-circle="wallet">Credit &amp; rewards/);
   assert.doesNotMatch(html, /Available to spend/, "never added to the wallet's money");
