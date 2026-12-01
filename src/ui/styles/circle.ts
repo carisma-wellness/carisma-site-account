@@ -232,9 +232,9 @@ export const PORTAL_CIRCLE_CSS = `
   .carisma-portal .cw-cc-earn__fig, .carisma-portal .cw-cc-earn__fig small { text-align: left; }
   .carisma-portal .cw-circle-act__row .cw-row__actions { justify-content: space-between; }
   .carisma-portal .cw-cc-ov__top { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 12px; }
-  .carisma-portal .cw-cc-wallet { grid-template-columns: auto minmax(0, 1fr); gap: 12px 18px; }
-  .carisma-portal .cw-cc-wallet > .cw-cc-wallet__link { grid-column: 1 / -1; }
-  .carisma-portal .cw-cc-wallet .cw-cc-dot { display: block; width: 0; height: 0; overflow: hidden; }
+  /* WP7: the approved phone Wallet stacks the credit card centred (jewel, label, figure, reading, terms, link). */
+  .carisma-portal .cw-cc-wallet { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 12px; }
+  .carisma-portal .cw-cc-wallet > .cw-cc-wallet__link { justify-self: center; }
   .carisma-portal .cw-circle-leave { text-align: left; }
 }
 ${circlePartsCSS(".carisma-portal")}`;

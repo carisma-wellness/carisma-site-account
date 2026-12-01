@@ -177,6 +177,8 @@ export const PORTAL_LISTS_CSS = `
   .carisma-portal .cw-ov-start { padding: 28px 20px; }
   .carisma-portal .cw-ov-pair { flex-direction: column; align-items: stretch; gap: 32px; }
   .carisma-portal .cw-ov-refer { padding: 16px 18px; }
-  .carisma-portal .cw-ov-refer .cw-row__actions { flex: 1 1 100%; }
+  /* The arrow-only row (no headline) keeps its arrow beside the title: a full-width basis there squeezed the title to
+     one letter per line (WP7). */
+  .carisma-portal .cw-ov-refer:not(.cw-row--keep) .cw-row__actions { flex: 1 1 100%; }
 }
 `;
