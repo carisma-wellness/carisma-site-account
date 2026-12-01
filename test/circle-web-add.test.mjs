@@ -211,7 +211,12 @@ test("KIT-2: the Overview fills her line under the greeting when live, and nothi
   const live = portalHarness({ me: { ...MARIA, member: { number: "CC 0042 1187", emailVerified: true, spendPausedUntil: null, since: "2024-03-02" } } });
   mountAccountPortal(live.doc, { view: "home", fetchImpl: live.fetchImpl, navigate: () => {}, circle: true });
   await settle(80);
-  assert.match(live.mount.innerHTML, /<header class="cw-head">[\s\S]*data-cw-circle-slot="greet"><p class="cw-lede cc-since"[^>]*data-cw-circle="member-line"><b>Level 3 · Ruby<\/b> · Member since 2024 · CC 0042 1187<\/p>/);
+  // account-elevation WP4: her line is the hero's fact pills — her still jewel + "Level 3 · Ruby", "Member since 2024",
+  // and her number linking to Credit & rewards (the same words as circleMemberLineText, one pill each).
+  assert.match(
+    live.mount.innerHTML,
+    /data-cw-circle-slot="greet"><div class="cw-pills cw-cc-facts"[^>]*data-cw-circle="member-line"><span class="cw-pill"><span class="cw-cc-pilljewel"><svg class="cc-mark"[^]*?<\/svg><\/span><b>Level 3 · Ruby<\/b><\/span><span class="cw-pill">Member.since.2024<\/span><a class="cw-pill" href="\/account\/rewards">CC.0042.1187<\/a><\/div>/,
+  );
   const off = portalHarness({ me: { enabled: false } });
   mountAccountPortal(off.doc, { view: "home", fetchImpl: off.fetchImpl, navigate: () => {}, circle: true });
   await settle(80);
@@ -225,22 +230,28 @@ test("KIT-2: the Overview fills her line under the greeting when live, and nothi
 test("KIT-2: 'Saved with Carisma Circle this year' only from the server's figure", () => {
   const act = { items: [{ id: "a1", at: "2026-11-15T10:00:00Z", day: "2026-11-15", type: "spent", brand: "Carisma Spa", label: "Japanese Short & Sweet", points: -1300, cents: -6500, status: "spent", expiresAt: null }], nextCursor: null };
   const saved = readCircle({ ...MARIA, savedThisYearCents: 6500 });
-  assert.match(circleActivityHTML(saved, act), /<p class="cc-saved"[^>]*><span>Saved with Carisma Circle this year<\/span><b>€65\.00<\/b><\/p>/);
-  assert.doesNotMatch(circleActivityHTML(readCircle(MARIA), act), /cc-saved/, "BE-e absent: no saved line");
-  assert.doesNotMatch(circleActivityHTML(readCircle({ ...MARIA, savedThisYearCents: 0 }), act), /cc-saved/, "nothing saved yet: no line");
+  // account-elevation WP4: the line sits in the Activity head, on the right.
+  assert.match(circleActivityHTML(saved, act), /<h2 class="cw-section__title" id="cw-circle-act-title">Activity<\/h2><p class="cw-sub cw-cc-saved"[^>]*data-cw-circle="saved"><span>Saved with Carisma Circle this year<\/span>.·.<b>€65\.00<\/b><\/p>/);
+  assert.doesNotMatch(circleActivityHTML(readCircle(MARIA), act), /data-cw-circle="saved"/, "BE-e absent: no saved line");
+  assert.doesNotMatch(circleActivityHTML(readCircle({ ...MARIA, savedThisYearCents: 0 }), act), /data-cw-circle="saved"/, "nothing saved yet: no line");
 });
 
 test("KIT-2: the money cards — rebook from /me.rebookNext, Refer a friend only while it pays points, Spa products from the status", () => {
   const all = readCircle({ ...MARIA, brands: THREE_BRANDS, rebookNext: REBOOK, referral: REFERRAL });
   const html = circleWaysCardsHTML(all, { retailBoostPct: 50 });
-  const titles = [...html.matchAll(/<p class="cc-earn-card__t">([^<]+)<\/p>/g)].map((m) => m[1]);
+  const titles = [...html.matchAll(/<div class="cw-cc-earn__text"><span class="cw-t3">([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.deepEqual(titles.slice(0, 3), ["Book your next visit before you leave", "Spa products", MARIA.actions.find((a) => a.key === "full_circle").label]);
   assert.ok(titles.indexOf("Refer a friend") > titles.indexOf("Spa products"));
-  assert.match(html, /Book your next visit before you leave<\/p><p class="cc-earn-card__fig"[^>]*><b>\+€5\.95<\/b> · 119 points<\/p><p class="cc-earn-card__s"[^>]*>on Friday[’']s visit<\/p>/);
-  assert.match(html, /Spa products<\/p><p class="cc-earn-card__fig"[^>]*><b>50% more points<\/b><\/p><p class="cc-earn-card__s"[^>]*>on the products you buy at Carisma Spa<\/p>/);
-  assert.match(html, /class="cc-earn-card wide" data-cw-circle-way="referral"><i class="cc-earn-card__ic"><svg[^]*?<\/svg><\/i><p class="cc-earn-card__t">Refer a friend<\/p><span class="cc-earn-card__act cc-earn-card__acts"><a class="cc-earn-card__btn" href="\/refer" data-cw-circle-share>Share<\/a><button type="button" class="cc-earn-card__btn" data-cw-circle-copy="https:\/\/www\.carismaspa\.com\/r\/MARIA42">Copy my link<\/button><\/span><p class="cc-earn-card__fig"[^>]*><b>Up to €100\.00<\/b> · 2,000 points<\/p><p class="cc-earn-card__s"[^>]*>for your first three friends<\/p>/);
-  assert.match(html, /class="cc-earn-card wide" data-cw-circle-way="instagram:spa">[\s\S]*when you tap Follow, once for each Carisma brand/);
-  assert.match(html, /<p class="cc-earn-card__s"[^>]*>Full Circle: 2 of 3 Carisma brands<\/p>/, "the brand bonus card counts her brands (X10: two or more on)");
+  // account-elevation WP4: rows of one card; each row's ONE figure is the euro lead over its points (same figures).
+  const row = (id) => (html.split(`data-cw-circle-way="${id}"`)[1] || "").split("</li>")[0];
+  assert.match(row("rebook"), /<span class="cw-t3">Book your next visit before you leave<\/span><span class="cw-sub"[^>]*>on Friday[’']s visit<\/span>[\s\S]*>\+€5\.95<small>119 points<\/small>/);
+  assert.match(row("retail"), /<span class="cw-t3">Spa products<\/span><span class="cw-sub"[^>]*>on the products you buy at Carisma Spa<\/span>[\s\S]*>50% more points<\/span>/);
+  assert.match(
+    row("referral"),
+    /<span class="cw-t3">Refer a friend<\/span><span class="cw-sub"[^>]*>for your first three friends<\/span><\/div><div class="cw-line__end cw-cc-earn__end"><span class="cw-amount cw-amount--pos cw-cc-earn__fig"[^>]*>Up to €100\.00<small>2,000 points<\/small><\/span><span class="cw-cc-earn__acts"><a class="cw-tlink" href="\/refer" data-cw-circle-share>Share<svg[^]*?<\/svg><\/a><button type="button" class="cw-btn cw-btn--quiet" data-cw-circle-copy="https:\/\/www\.carismaspa\.com\/r\/MARIA42">Copy my link<\/button><\/span>/,
+  );
+  assert.match(row("instagram:spa"), /when you tap Follow, once for each Carisma brand[\s\S]*data-cw-circle-ig=/);
+  assert.match(html, /<span class="cw-sub"[^>]*>Full Circle: 2 of 3 Carisma brands<\/span>/, "the brand bonus row counts her brands (X10: two or more on)");
   // Not sent → not drawn.
   const none = circleWaysCardsHTML(readCircle(MARIA));
   assert.doesNotMatch(none, /Book your next visit|Spa products|Refer a friend/);
@@ -253,19 +264,28 @@ test("KIT-2: the money cards — rebook from /me.rebookNext, Refer a friend only
   assert.doesNotMatch(circleWaysCardsHTML(clinic, { retailBoostPct: 50 }), /Spa products/);
 });
 
-test("KIT-2: the Overview's Spa products card arrives with the public status's boost; the right column per board 10", async () => {
+test("KIT-2 → account-elevation: the Spa products row arrives on Credit & rewards with the public status's boost; the Overview card per the canvas", async () => {
+  // The ways to earn left the Overview for Credit & rewards (account-elevation WP4); the boost still arrives from the
+  // public status, never typed.
   const h = portalHarness();
-  mountAccountPortal(h.doc, { view: "home", fetchImpl: h.fetchImpl, navigate: () => {}, circle: true, circleStatus: h.circleStatus });
+  mountAccountPortal(h.doc, { view: "rewards", fetchImpl: h.fetchImpl, navigate: () => {}, circle: true, circleStatus: h.circleStatus });
   await settle(80);
-  assert.match(h.mount.innerHTML, /data-cw-circle-slot="ov-earn">[\s\S]*Spa products[\s\S]*50% more points/);
+  assert.match(h.mount.innerHTML, /data-cw-circle-slot="rw-earn">[\s\S]*Spa products[\s\S]*50% more points/);
+  const home = portalHarness();
+  mountAccountPortal(home.doc, { view: "home", fetchImpl: home.fetchImpl, navigate: () => {}, circle: true, circleStatus: home.circleStatus });
+  await settle(80);
+  assert.doesNotMatch(home.mount.innerHTML, /data-cw-circle-slot="ov-earn"|Spa products/, "the Overview card carries no ways to earn");
   const html = circleOverviewHTML(readCircle(MARIA));
-  assert.match(html, /<div class="cc-dash__level"><p class="cc-eyebrow">Your next level<\/p>/);
-  assert.match(html, /<span>Your Level 3 · Ruby benefits<\/span><span class="cc-gives__until">until 31 Dec 2027<\/span>/);
-  assert.match(circleOverviewHTML(readCircle({ ...MARIA, level: { ...MARIA.level, key: "diamond", number: 5, name: "Platinum", label: "Level 5 · Platinum" }, nextLevel: null })), /<p class="cc-eyebrow">Your level<\/p>/);
+  // The card: her level, the next step, the track to the next stone, what the next level unlocks, the conditions.
+  assert.match(html, /<p class="cw-t3 cw-cc-next"[^>]*>€290 more this year to reach Level 4 · Diamond<\/p><div class="cw-cc-track" data-cw-circle="track">/);
+  assert.match(html, /<div class="cc-gives cw-cc-unlocks"><p class="cc-eyebrow">Level 4 · Diamond unlocks<\/p><ul><li>/);
+  assert.match(html, /<a class="cw-link" href="\/account\/rewards#levels">See all five levels<\/a>/);
+  const top = circleOverviewHTML(readCircle({ ...MARIA, level: { ...MARIA.level, key: "diamond", number: 5, name: "Platinum", label: "Level 5 · Platinum" }, nextLevel: null }));
+  assert.doesNotMatch(top, /unlocks<\/p>|cw-path__fill" style="width:(?!100%)/, "the top level: nothing to unlock, the path full");
   const noBoost = portalHarness();
-  mountAccountPortal(noBoost.doc, { view: "home", fetchImpl: noBoost.fetchImpl, navigate: () => {}, circle: true });
+  mountAccountPortal(noBoost.doc, { view: "rewards", fetchImpl: noBoost.fetchImpl, navigate: () => {}, circle: true });
   await settle(80);
-  assert.doesNotMatch(noBoost.mount.innerHTML, /Spa products/, "no status hook: no card (never a typed 50%)");
+  assert.doesNotMatch(noBoost.mount.innerHTML, /Spa products/, "no status hook: no row (never a typed 50%)");
 });
 
 /* ── X2 · a level on its way (BE-c) ────────────────────────────────────── */
@@ -273,21 +293,23 @@ test("KIT-2: the Overview's Spa products card arrives with the public status's b
 test("X2: the account's track says the server's 'takes you to' sentence and '€290 to go'; a wrong level is ignored", () => {
   const m = readCircle({ ...MARIA, levelOnItsWay: ON_ITS_WAY });
   assert.equal(m.levelOnItsWay.sentence, "Your visit on Fri 20 Nov takes you to Level 4 · Diamond");
-  for (const html of [circleOverviewHTML(m), circleViewHTML({ me: m, activity: null, rewards: null })]) {
-    assert.match(html, /<p class="cc-track-h"[^>]*>Your visit on Fri 20 Nov takes you to Level 4 · Diamond<\/p>/);
-    assert.match(html, /<span>€710 of €1,000 paid this year<\/span><span>€290 to go<\/span>/, "the right end says what is left");
-  }
+  // account-elevation WP4: the Overview card says it above its track, the journey in its head; the track's end says what is left.
+  assert.match(circleOverviewHTML(m), /<p class="cw-t3 cw-cc-next"[^>]*>Your visit on Fri 20 Nov takes you to Level 4 · Diamond<\/p>/);
+  assert.match(circleOverviewHTML(m), /<span><b>€710 of €1,000<\/b> paid this year<\/span><span>€290 to go<\/span>/, "the right end says what is left");
+  const view = circleViewHTML({ me: m, activity: null, rewards: null });
+  assert.match(view, /<p class="cw-t3 cw-cc-journey__next"[^>]*>Your visit on Fri 20 Nov takes you to Level 4 · Diamond<\/p>/);
+  assert.match(view, /<b>€710 of €1,000<\/b> paid this year.· €290 to go<\/p>/, "the journey's head says what is left");
   assert.match(circleHeroHTML(m), /<p class="cc-next"[^>]*>Your visit on Fri 20 Nov takes you to Level 4 · Diamond<\/p>/);
   // One block, one next step: the Overview panel and Credit and rewards' top say it in the track head only.
   for (const html of [circleOverviewHTML(m), circleViewHTML({ me: m, activity: null, rewards: null })]) {
     assert.doesNotMatch(html, /class="cc-next"/, "no Hero next step beside a track");
     assert.equal(html.split("takes you to Level").length - 1, 1, "the sentence once");
   }
-  assert.doesNotMatch(circleOverviewHTML(readCircle(MARIA)), /class="cc-next"/, "the gap only in the track head");
+  assert.doesNotMatch(circleOverviewHTML(readCircle(MARIA)), /class="cc-next"/, "the gap only above the track");
   // Absent (BE-2 sends nothing on the summary): the gap and the next level's name.
   const gap = circleOverviewHTML(readCircle(MARIA));
-  assert.match(gap, /<p class="cc-track-h"[^>]*>€290 more this year to reach Level 4 · Diamond<\/p>/);
-  assert.match(gap, /<span>€710 of €1,000 paid this year<\/span><span>Level 4 · Diamond<\/span>/);
+  assert.match(gap, /<p class="cw-t3 cw-cc-next"[^>]*>€290 more this year to reach Level 4 · Diamond<\/p>/);
+  assert.match(gap, /<span><b>€710 of €1,000<\/b> paid this year<\/span><span>Level 4 · Diamond<\/span>/);
   // A level on its way that is not her NEXT level, or without the server's sentence, never draws.
   assert.equal(readCircle({ ...MARIA, levelOnItsWay: { ...ON_ITS_WAY, level: { key: "diamond", number: 5, name: "Platinum", label: "Level 5 · Platinum" } } }).levelOnItsWay, null);
   assert.equal(levelOnItsWayFrom({ ...ON_ITS_WAY, sentence: "" }), null);

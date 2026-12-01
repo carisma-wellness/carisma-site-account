@@ -70,9 +70,11 @@ test("Instagram: a row only with the brand's own https profile; the link opens i
 test("the overview's earn cards: one figure each, only the open actions, Follow on the Instagram card", () => {
   const html = circleWaysCardsHTML(readCircle(MARIA));
   // Three open actions: Full Circle (a brand bonus), Instagram (a wide card), the app sign-in (board 10's order).
-  assert.equal((html.match(/class="cc-earn-card( wide)?"/g) || []).length, 3);
-  // Board 10: ONE figure, its euro lead in bold, the points after it.
-  assert.match(html, /cc-earn-card__fig" data-clarity-mask="True"><b>\+€2\.50<\/b> · 50 points</);
+  // account-elevation WP4: one card of rows (never lonely tiles), one row per open action.
+  assert.equal((html.match(/class="cw-line cw-cc-earn__row"/g) || []).length, 3);
+  assert.equal((html.match(/class="cw-card cw-cc-earn__card"/g) || []).length, 1, "one card holds the rows");
+  // ONE figure per row: its euro lead, the points under it.
+  assert.match(html, /cw-cc-earn__fig" data-clarity-mask="True">\+€2\.50<small>50 points<\/small><\/span>/);
   assert.match(html, /data-cw-circle-ig=/);
   const allDone = readCircle({ ...MARIA, actions: MARIA.actions.map((a) => ({ ...a, done: true })) });
   assert.equal(circleWaysCardsHTML(allDone), "");

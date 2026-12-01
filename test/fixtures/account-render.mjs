@@ -282,10 +282,12 @@ export function collectItems(mount) {
     if (hiddenUp(el)) item.hidden = true;
     out.push(item);
   }
-  // One entry per distinct control (presence is what is promised; a page may draw the same control twice).
+  // One entry per distinct control (presence is what is promised; a page may draw the same control twice). Its
+  // wiring is part of what makes it distinct (WP4, 1 Dec 2026): the Wallet's "Credit & rewards" link carries the
+  // credit card's hooks, the rail's carries data-cw-circle-rail; collapsing them hid one control's hooks.
   const seen = new Set();
   return out.filter((i) => {
-    const k = JSON.stringify([i.kind, i.label, i.target, !!i.hidden]);
+    const k = JSON.stringify([i.kind, i.label, i.target, !!i.hidden, i.wiring ?? null]);
     if (seen.has(k)) return false;
     seen.add(k);
     return true;
@@ -390,10 +392,44 @@ export async function compareCell(cell, golden, now, changes, lookup) {
     else if (entries.some((x) => x.change !== "relabelled")) for (const [k, v] of Object.entries(g.wiring ?? {})) if (k !== "type") excused.add(hookName(k, v));
   }
   const have = new Set(now.hooks);
+  const where = `view=${cell.view} · world=${cell.world}${cell.state ? ` · state=${cell.state}` : ""} · brand=${BRANDS[cell.brand]}`;
   for (const h of golden.hooks) {
-    if (!have.has(h) && !excused.has(h)) fails.push(`MISSING hook · view=${cell.view} · world=${cell.world}${cell.state ? ` · state=${cell.state}` : ""} · brand=${BRANDS[cell.brand]} · hook=${h}`);
+    // A reviewed hook entry (kind "hook"): "removed" excuses it here; "moved" excuses it here only while the SAME
+    // hook is on the `to` view in the same world, brand (and state), and fails naming it when it is not.
+    const entries = hookChangeFor(changes, cell, h);
+    let movedOk = entries.length > 0;
+    for (const x of entries) {
+      used.add(x);
+      if (x.change === "moved") {
+        const there = x.to ? await lookup({ ...cell, view: x.to }) : null;
+        if (!there || !there.hooks.includes(h)) {
+          movedOk = false;
+          fails.push(`MISSING moved hook · ${where} · hook=${h} · expected on view=${x.to ?? "?"} and not found there`);
+        }
+      } else if (x.change !== "removed") movedOk = false;
+    }
+    if (have.has(h) || excused.has(h)) continue;
+    if (!entries.length) fails.push(`MISSING hook · ${where} · hook=${h}`);
+    else if (!movedOk && !entries.some((x) => x.change === "removed")) fails.push(`MISSING hook · ${where} · hook=${h} · expected change not satisfied`);
   }
   return { fails, used };
+}
+
+/**
+ * Expected-change entries for a HOOK (`kind: "hook"`, `target` = the hook as the golden records it, a trailing *
+ * matching by prefix), added 1 Dec 2026 (account-elevation WP4, lead's ruling): a block that leaves a page for
+ * another takes its hooks with it ("moved", checked on the `to` view), and a hook with no reader left that goes
+ * with its block is "removed" with the reason. Control entries never match a hook, nor hook entries a control.
+ */
+export function hookChangeFor(changes, cell, hook) {
+  return changes.filter(
+    (x) =>
+      x.kind === "hook" &&
+      x.view === cell.view &&
+      (!x.world || x.world === cell.world) &&
+      (!x.brand || x.brand === BRANDS[cell.brand] || x.brand === cell.brand) &&
+      targetMatches(x.target, hook),
+  );
 }
 
 /* ── States beyond full / new (test/account-states.test.mjs) ────────────── */

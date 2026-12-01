@@ -195,6 +195,97 @@ export function circleRewardsHTML(
   );
 }
 
+/* ── The account's own reward cards (account-elevation WP4, 1 Dec 2026) ─────────────────────────────────────── */
+
+/**
+ * How close her balance is to one reward, in percent (the card's mini bar): 100 when the server says she can pay it
+ * (`affordable`), else her balance over its price in points, floored to one decimal and held below 100 (a reward she
+ * cannot take yet never draws a full bar). 0 for no balance, a balance below zero or a reward with no price.
+ */
+export function rewardProgressPct(r: Pick<CircleReward, "fromPoints" | "affordable">, balancePoints: number | null): number {
+  if (r.affordable === true) return 100;
+  const price = Number(r.fromPoints) || 0;
+  const have = Number(balancePoints) || 0;
+  if (price <= 0 || have <= 0) return 0;
+  return Math.min(99, Math.floor((have / price) * 1000) / 10);
+}
+
+/** The card's name line: the service's name without the minutes `rewardTitle` adds (the minutes get their own line). */
+export function rewardNameText(r: CircleReward): string {
+  return r.name.replace(/ & /g, `${NB}&${NB}`).replace(/(\d)[  ]+(mins?)\b/g, `$1${NB}$2`);
+}
+
+/** "55 min" under the name, only where `rewardTitle` would add it (the name does not already say its minutes). */
+export function rewardMinutesText(r: CircleReward): string {
+  return !r.durationMinutes || /\bmin/i.test(r.name) ? "" : `${r.durationMinutes}${NB}min`;
+}
+
+const NO_PHOTO_ICON =
+  '<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" ' +
+  'stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l3 6-9 12L3 9z"></path><path d="M3 9h18M9 3l3 18M15 3l-3 18"></path></svg>';
+
+function accountCardHTML(
+  tag: { label: string; tone: "ok" | "next" | "far" },
+  r: CircleReward,
+  line: string,
+  pct: number,
+  art: CircleRewardArt | undefined,
+  photo?: CircleRewardPhoto,
+): string {
+  const a = art?.[r.serviceId];
+  const el = a?.href ? "a" : "div";
+  const href = a?.href ? ` href="${escapeHtml(a.href)}"` : "";
+  const img = photoOf(r, art, photo);
+  const mins = rewardMinutesText(r);
+  const chip = `<span class="cw-chip cw-chip--${tag.tone === "ok" ? "ok" : tag.tone === "next" ? "next" : "quiet"} cw-cc-buy__tag">${escapeHtml(tag.label)}</span>`;
+  // D8: no photo in the read → a designed card (the brand's tint, the stone, the brand's name), never a stock image.
+  const figure = img
+    ? `<figure class="cw-cc-buy__fig"><img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" loading="lazy" decoding="async">${chip}</figure>`
+    : `<figure class="cw-cc-buy__fig cw-cc-buy__fig--none"><span class="cw-cc-buy__mark">${NO_PHOTO_ICON}</span>` +
+      (r.brandName ? `<span class="cw-cc-buy__brand">${escapeHtml(r.brandName)}</span>` : "") +
+      `${chip}</figure>`;
+  return (
+    `<li class="cw-cc-buy${tag.tone === "far" ? " cw-cc-buy--far" : ""}${img ? " has-photo" : " no-photo"}">` +
+    `<${el} class="cw-cc-buy__in"${href}>` +
+    figure +
+    `<span class="cw-cc-buy__body"><span class="cw-cc-buy__name cw-t3">${escapeHtml(rewardNameText(r))}</span>` +
+    (mins ? `<span class="cw-cc-buy__mins">${escapeHtml(mins)}</span>` : "") +
+    `<span class="cw-mini" aria-hidden="true"><span class="cw-mini__fill" style="width:${pct}%"></span></span>` +
+    `<span class="cw-cc-buy__line" ${M}>${escapeHtml(line)}</span></span>` +
+    `</${el}></li>`
+  );
+}
+
+/**
+ * Credit & rewards' "What your credit buys" (the approved canvas's photo cards): Yours now / Next up / One day as
+ * `circleRewardsHTML` picks them, each with its photo (or the designed no-photo card, D8), the name, the minutes, a
+ * mini bar of how close her balance is (`rewardProgressPct`), the price or "… more credit" line, and the kit's
+ * footnote. Same anchors and hooks as `circleRewardsHTML` (which stays as it is for the sites that use it). "" when
+ * there is nothing to show.
+ */
+export function circleRewardCardsHTML(
+  items: CircleReward[] | null,
+  balancePoints: number,
+  opts: { art?: CircleRewardArt; photo?: CircleRewardPhoto; pointsPerEuro?: number } = {},
+): string {
+  if (!items || !items.length) return "";
+  const ppe = opts.pointsPerEuro && opts.pointsPerEuro > 0 ? opts.pointsPerEuro : 0;
+  const g = rewardGroups(items, balancePoints);
+  const gap = (r: CircleReward) => `${pointsEuroText(r.fromPoints - Math.max(0, balancePoints), ppe)} more credit`;
+  const cards =
+    (g.now ? accountCardHTML({ label: "Yours now", tone: "ok" }, g.now, priceLine(g.now), rewardProgressPct(g.now, balancePoints), opts.art, opts.photo) : "") +
+    (g.next ? accountCardHTML({ label: "Next up", tone: "next" }, g.next, gap(g.next), rewardProgressPct(g.next, balancePoints), opts.art, opts.photo) : "") +
+    (g.dream ? accountCardHTML({ label: "One day", tone: "far" }, g.dream, gap(g.dream), rewardProgressPct(g.dream, balancePoints), opts.art, opts.photo) : "");
+  if (!cards) return "";
+  return (
+    `<section class="cw-section cw-rise cw-cc-buys-sec" aria-labelledby="cw-circle-rewards-title" data-cw-circle="rewards">` +
+    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-rewards-title">What your credit buys</h2></div>` +
+    `<ul class="cw-cc-buys" role="list">${cards}</ul>` +
+    `<p class="cw-fine">${escapeHtml(REWARDS_FOOT)}</p>` +
+    `</section>`
+  );
+}
+
 /** The account menu's "Yours now" row: the treatment's photo, its name, what it costs. "" when nothing is affordable. */
 export function circleNowRowHTML(items: CircleReward[] | null, art?: CircleRewardArt, photo?: CircleRewardPhoto): string {
   if (!items || !items.length) return "";

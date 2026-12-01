@@ -330,11 +330,12 @@ test("/account/rewards: off or 404 sends the member back to the account; live dr
   mountAccountPortal(live.doc, { view: "rewards", fetchImpl: live.fetchImpl, navigate: live.navigate, circle: true, bookHref: "/treatments" });
   await settle();
   assert.deepEqual(live.navs, []);
-  assert.match(live.mount.innerHTML, /<h1 class="cw-title"[^>]*>Credit &amp; rewards<\/h1>/);
+  // account-elevation WP4: the page's own hero carries the h1 (one accent word, the same words).
+  assert.match(live.mount.innerHTML, /<h1 class="cw-title"[^>]*>Credit &amp; <span class="cw-acc">rewards<\/span><\/h1>/);
   assert.match(live.mount.innerHTML, /data-cw-qc="carisma-circle-v2-20261117"/);
   assert.match(live.mount.innerHTML, /href="\/account\/rewards" aria-current="page" data-cw-circle-rail>/);
   assert.match(live.mount.innerHTML, /data-cw-circle="hero"/);
-  assert.match(live.mount.innerHTML, /All five levels/);
+  assert.match(live.mount.innerHTML, /id="levels"[^>]*data-cw-circle="levels"[\s\S]*aria-label="The five levels"/, "the level journey");
 });
 
 /* ── Server: the session fold and the proxy doors ──────────────────────── */

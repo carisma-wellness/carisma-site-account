@@ -22,6 +22,10 @@ import {
   CONDITIONS_EARNED,
   ENDING_SOON_DAYS,
   M,
+  NO_DEPOSIT_TEXT,
+  earlyAccessText,
+  maltaWhen,
+  wholeEuroUp,
   ON_HOLD_TEXT,
   NB,
   PROMISE_QUALIFIER,
@@ -62,10 +66,11 @@ import {
   type CircleSummary,
   type CircleSummaryState,
 } from "./circleCore.js";
-import { benefitsList, circleTrackHTML, nextPerksOf, ownPerksOf, unlockLineText, unlocksList } from "./circleTrack.js";
+import { benefitsList, circleTrackHTML, liftPct, nextPerksOf, ownPerksOf, paidLineText, unlockLineText, unlocksList } from "./circleTrack.js";
 import { circleWaysCardsHTML } from "./circleWays.js";
-import { circlePerksHTML, type CirclePerks } from "./circlePerks.js";
-import { circleNowRowHTML, circleRewardsHTML, type CircleReward, type CircleRewardArt, type CircleRewardPhoto } from "./circleFeatured.js";
+import { spaDaysText, type CirclePerks } from "./circlePerks.js";
+import { circleNowRowHTML, circleRewardCardsHTML, type CircleReward, type CircleRewardArt, type CircleRewardPhoto } from "./circleFeatured.js";
+import { accentTitleHTML, chipHTML, heroHTML, iconSVG, pillHTML, tlinkHTML } from "./parts.js";
 import { unwrapEnvelope } from "./appointments.js";
 
 export * from "./circleCore.js";
@@ -86,8 +91,12 @@ export { actionValueText, circleWaysCardsHTML, circleWaysHTML, instagramLinkHTML
 export { circlePerksHTML, readCirclePerks, spaDaysText, type CirclePerks, type CirclePerkUpcoming } from "./circlePerks.js";
 export {
   circleNowRowHTML,
+  circleRewardCardsHTML,
   circleRewardsHTML,
   REWARDS_FOOT,
+  rewardMinutesText,
+  rewardNameText,
+  rewardProgressPct,
   nextRewardText,
   readCircleRewards,
   rewardGroups,
@@ -322,21 +331,20 @@ export function leftText(l: CircleLeftModel): string {
 
 function circleLeftCardHTML(l: CircleLeftModel, tone: "primary" | "secondary", firstLevelLabel = ""): string {
   return (
-    `<div class="cw-card cw-circle-left" data-cw-circle="left">` +
-    `<p class="cw-circle__level" ${M}>${escapeHtml(leftText(l))}</p>` +
-    rejoinNoteHTML("p", "cw-circle__rule", firstLevelLabel) +
+    `<div class="cw-circle-left" data-cw-circle="left">` +
+    `<p class="cw-t3 cw-circle__level" ${M}>${escapeHtml(leftText(l))}</p>` +
+    rejoinNoteHTML("p", "cw-sub cw-circle__rule", firstLevelLabel) +
     `<div class="cw-actions"><button type="button" class="cw-btn cw-btn--${tone}" data-cw-circle-rejoin>${REJOIN_LABEL}</button></div>` +
     `</div>`
   );
 }
 
-/** The Overview card for a member who left. "" when null. */
+/** The Overview card for a member who left: the same head as the live card, the date and Rejoin. "" when null. */
 export function circleOverviewLeftHTML(l: CircleLeftModel | null, firstLevelLabel = ""): string {
   if (!l) return "";
   return (
-    `<section class="cw-circle-ov cw-rise" aria-labelledby="cw-circle-ov-title" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview-left">` +
-    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-ov-title">Carisma Circle</h2>` +
-    `<a class="cw-section__more" href="${CIRCLE_HREF}">Credit &amp; rewards${ARROW}</a></div>` +
+    `<section class="cw-card cw-card--tint cw-cc-ov cw-cc-ov--left cw-circle-ov cw-rise" aria-labelledby="cw-circle-ov-title" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview-left">` +
+    `<div class="cw-cc-ov__head"><h2 class="cw-section__title" id="cw-circle-ov-title">Carisma Circle</h2>${tlinkHTML("Credit & rewards", CIRCLE_HREF)}</div>` +
     circleLeftCardHTML(l, "secondary", firstLevelLabel) +
     `</section>`
   );
@@ -346,8 +354,8 @@ export function circleOverviewLeftHTML(l: CircleLeftModel | null, firstLevelLabe
 export function circleOverviewMinorHTML(minor: { minAge: number | null } | null): string {
   if (!minor) return "";
   return (
-    `<section class="cw-circle-ov cw-rise" aria-label="Carisma Circle" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview-minor">` +
-    `<p class="cw-circle__line">${escapeHtml(minorText(minor.minAge))}</p></section>`
+    `<section class="cw-card cw-cc-ov cw-cc-ov--minor cw-circle-ov cw-rise" aria-label="Carisma Circle" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview-minor">` +
+    `<p class="cw-sub cw-circle__line">${escapeHtml(minorText(minor.minAge))}</p></section>`
   );
 }
 
@@ -376,11 +384,26 @@ export function circleMemberLineText(m: CircleModel | null): string {
     .join(" · ");
 }
 
-export function circleMemberLineHTML(m: CircleModel | null): string {
+/**
+ * The Overview hero's fact pills (account-elevation WP4, the approved canvas's `facts`): her small still jewel +
+ * "Level 3 · Ruby", "Member since 2024", and her member number (a link to Credit & rewards, where the number lives).
+ * The same words as `circleMemberLineText`, one pill each. `poster` = the site's still (`opts.circlePoster`); without
+ * it the flat mark. "" for null.
+ */
+export function circleMemberLineHTML(
+  m: CircleModel | null,
+  poster?: ((gem: string, kind: "small" | "full" | "icon") => string) | null,
+): string {
   const t = circleMemberLineText(m);
   if (!t || !m) return "";
-  const rest = t.slice(m.level.label.length);
-  return `<p class="cw-lede cc-since" ${M} data-cw-circle="member-line"><b>${escapeHtml(m.level.label)}</b>${escapeHtml(rest)}</p>`;
+  const year = /^(\d{4})(?:-\d{2}-\d{2})?$/.exec(m.member.since)?.[1] ?? "";
+  const still = jewelStillHTML({ gem: m.level.key, height: 24, poster: poster ? poster(m.level.key, "icon") : undefined });
+  const pills = [
+    pillHTML(`<span class="cw-cc-pilljewel">${still}</span><b>${escapeHtml(m.level.label)}</b>`),
+    year ? pillHTML(escapeHtml(`Member since${NB}${year}`)) : "",
+    m.member.number ? pillHTML(escapeHtml(m.member.number.replace(/ /g, NB)), { href: CIRCLE_HREF }) : "",
+  ].filter(Boolean);
+  return `<div class="cw-pills cw-cc-facts" ${M} data-cw-circle="member-line">${pills.join("")}</div>`;
 }
 
 /* ── The Hero (account, thank-you) ─────────────────────────────────────── */
@@ -527,22 +550,36 @@ const STATUS_WORD: Record<string, string> = {
   pending: "On the way",
 };
 
+/** The status chip's tone: on the way = due, a gain = ok, the rest quiet (words carry the meaning, never colour). */
+const STATUS_TONE: Record<string, "ok" | "due" | "quiet"> = {
+  received: "ok",
+  returned: "ok",
+  pending: "due",
+};
+
 function signed(cents: number): string {
   return `${cents < 0 ? "−" : "+"}${creditText(Math.abs(cents))}`;
 }
 
+/**
+ * Activity rows (account-elevation WP4: the canvas's ledger rows): the label, "day · brand" under it, the state as a
+ * chip, then the amount over its points. `[data-cw-circle-activity]` is the list "Show more" appends these to.
+ */
 export function circleActivityRowsHTML(items: CircleActivityItem[]): string {
   return items
     .map((it) => {
       const tone = it.cents < 0 || it.status === "spent" || it.status === "reversed" || it.status === "expired" ? "out" : "in";
-      const meta = [maltaDayLong(it.day || it.at), it.brand, STATUS_WORD[it.status] || ""].filter(Boolean).join(" · ");
+      const meta = [maltaDayLong(it.day || it.at), it.brand].filter(Boolean).join(" · ");
+      const word = STATUS_WORD[it.status] || "";
       return (
-        `<li class="cw-circle-act__row" data-cw-act="${escapeHtml(it.id)}">` +
-        `<div class="cw-circle-act__text"><p class="cw-circle-act__label" ${M}>${escapeHtml(it.label)}</p>` +
-        `<p class="cw-circle-act__meta" ${M}>${escapeHtml(meta)}</p></div>` +
-        `<p class="cw-circle-act__amt cw-circle-act__amt--${tone}" ${M}>${escapeHtml(signed(it.cents))}` +
-        `<span class="cw-circle-act__pts">${escapeHtml(pointsText(Math.abs(it.points)))}</span></p>` +
-        `</li>`
+        `<li class="cw-row cw-circle-act__row" data-cw-act="${escapeHtml(it.id)}">` +
+        `<div class="cw-row__body"><span class="cw-row__title cw-t3 cw-circle-act__label" ${M}>${escapeHtml(it.label)}</span>` +
+        `<span class="cw-row__sub cw-circle-act__meta" ${M}>${escapeHtml(meta)}</span></div>` +
+        `<div class="cw-row__actions">` +
+        (word ? chipHTML(word, STATUS_TONE[it.status] ?? "quiet", "cw-circle-act__state") : "") +
+        `<span class="cw-amount cw-circle-act__amt cw-circle-act__amt--${tone}${tone === "in" ? " cw-amount--pos" : ""}" ${M}>${escapeHtml(signed(it.cents))}` +
+        `<small class="cw-circle-act__pts">${escapeHtml(pointsText(Math.abs(it.points)))}</small></span>` +
+        `</div></li>`
       );
     })
     .join("");
@@ -555,25 +592,24 @@ export function circleActivityHTML(
 ): string {
   const rows = activity ? (opts.limit ? activity.items.slice(0, opts.limit) : activity.items) : [];
   const list = rows.length
-    ? `<ul class="cw-circle-act" role="list" data-cw-circle-activity>${circleActivityRowsHTML(rows)}</ul>` +
+    ? `<ul class="cw-rows cw-circle-act" role="list" data-cw-circle-activity>${circleActivityRowsHTML(rows)}</ul>` +
       (opts.moreHref
-        ? `<a class="cw-section__more" href="${escapeHtml(opts.moreHref)}">See all${ARROW}</a>`
+        ? `<a class="cw-tlink" href="${escapeHtml(opts.moreHref)}">See all${iconSVG("arrow", 15)}</a>`
         : activity?.nextCursor
-          ? `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-circle-more="${escapeHtml(activity.nextCursor)}">Show more</button>`
+          ? `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm cw-circle-act__more" data-cw-circle-more="${escapeHtml(activity.nextCursor)}">Show more</button>`
           : "")
     : activity
-      ? `<p class="cw-muted">Your credit activity will show here after your first paid visit.</p>`
+      ? `<p class="cw-sub">Your credit activity will show here after your first paid visit.</p>`
       : "";
   if (!list) return "";
   // ADDENDUM KIT-2 / BE-e: what her points paid for this calendar year, only from the server's own figure.
   const saved =
     typeof m.savedThisYearCents === "number" && m.savedThisYearCents > 0
-      ? `<p class="cc-saved" ${M} data-cw-circle="saved"><span>Saved with Carisma Circle this year</span><b>${escapeHtml(creditText(m.savedThisYearCents))}</b></p>`
+      ? `<p class="cw-sub cw-cc-saved" ${M} data-cw-circle="saved"><span>Saved with Carisma Circle this year</span>${NB}·${NB}<b>${escapeHtml(creditText(m.savedThisYearCents))}</b></p>`
       : "";
   return (
-    `<section class="cw-section cw-rise" aria-labelledby="cw-circle-act-title" data-cw-circle="activity">` +
-    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-act-title">Activity</h2></div>` +
-    saved +
+    `<section class="cw-section cw-rise cw-cc-act" aria-labelledby="cw-circle-act-title" data-cw-circle="activity">` +
+    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-act-title">Activity</h2>${saved}</div>` +
     list +
     `</section>`
   );
@@ -586,7 +622,8 @@ export function circleActivityHTML(
  * the eyebrow "Your next level" ("Your level" at the top), the level track with what the next level unlocks (and its
  * hatched "on its way" end from the API's lift, W-4), a box "Your Level 3 · Ruby benefits" (live perks only, X2) kept
  * "until 31 Dec 2027" for Levels 2–4, then "See all five levels" (`levelsHref`; on Credit and rewards the ladder is
- * on the same page, so `#levels`).
+ * on the same page, so `#levels`). Kept for hosts and tests; the rebuilt account pages draw the journey and the
+ * Overview card below instead.
  */
 export function circleLevelColumnHTML(m: CircleModel, x: CircleExtras & { levelsHref?: string } = {}): string {
   const own = ownPerksOf(m);
@@ -608,33 +645,128 @@ export function circleLevelColumnHTML(m: CircleModel, x: CircleExtras & { levels
   );
 }
 
+/** X2: under a visit on its way the track's right end says what is left ("€290 to go"); "" otherwise. */
+function toGoText(m: CircleModel): string {
+  return circleOnItsWayText(m) && m.toNextLevelCents > 0 ? `${wholeEuroUp(m.toNextLevelCents)} to go` : "";
+}
+
+/** "€640 of €1,000 paid this year" with the figures in bold ("" at the top level or without the figures). */
+function paidLineHTML(m: CircleModel): string {
+  const paid = paidLineText({ ...m, spendThisYearCents: m.spendThisYearCents });
+  if (!paid) return "";
+  const at = paid.lastIndexOf(" paid this year");
+  return at > 0 ? `<b>${escapeHtml(paid.slice(0, at))}</b>${escapeHtml(paid.slice(at))}` : escapeHtml(paid);
+}
+
 /**
- * Overview's Circle block: the Circle panel (her Hero on the left; the level
- * track with what the next level unlocks and what hers gives on the right),
- * then what her points buy (photo cards, filled after a second read), more
- * ways to earn, and three rows of activity. "" for null.
+ * The account's small level track (the Overview card; account-elevation WP4): her still jewel, the bead path filled
+ * to her progress (the hatched "on its way" end from the API's lift, W-4), the next stone; under it "€640 of €1,000
+ * paid this year" and the next level's name. At the top level the path runs full and there is no next stone. The
+ * shared `circleTrackHTML` (menu, pay step, thank-you) is not touched.
+ */
+export function circleAccountTrackHTML(m: CircleModel, x: CircleExtras = {}): string {
+  const top = !m.nextLevel;
+  const pct = top ? 100 : Math.max(0, Math.min(100, Math.round(m.progressBp / 100)));
+  const lift = top ? 0 : liftPct({ ...m, spendThisYearCents: m.spendThisYearCents, onItsWay: m.levelOnItsWay }, pct);
+  const paid = paidLineText({ ...m, spendThisYearCents: m.spendThisYearCents });
+  const aria = top ? m.level.label : paid || `${pct}% of the way to ${m.nextLevel?.label ?? ""}`;
+  const stone = (gem: CircleGemKey, p: number) => `<span class="cw-cc-track__stone">${slot(gem, p, 52, "small", x)}</span>`;
+  return (
+    `<div class="cw-cc-track" data-cw-circle="track">` +
+    `<div class="cw-track">` +
+    stone(m.level.key, m.progressBp / 10000) +
+    `<div class="cw-path" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${escapeHtml(aria)}">` +
+    `<span class="cw-path__fill" style="width:${pct}%"></span>` +
+    (lift > 0 ? `<span class="cw-cc-lift" aria-hidden="true" style="left:${pct}%;width:${lift}%"></span>` : "") +
+    `</div>` +
+    (top || !m.nextLevel ? "" : stone(m.nextLevel.key, 0)) +
+    `</div>` +
+    (top
+      ? `<div class="cw-track__legend" ${M}><span><b>${escapeHtml(m.level.label)}</b></span></div>`
+      : paid
+        ? `<div class="cw-track__legend" ${M}><span>${paidLineHTML(m)}</span><span>${escapeHtml(toGoText(m) || m.nextLevel?.label || "")}</span></div>`
+        : "") +
+    `</div>`
+  );
+}
+
+/** The balance lines under the big number: the reading, the dated part (or the ending-soon sentence), each fact. */
+function balanceLines(m: CircleModel, now: number): { reading: string; under: { text: string; ending: boolean }; facts: string[] } {
+  const ends = endsText(m);
+  const paused = m.member.spendPausedUntil ? pausedText(m.member.spendPausedUntil) : "";
+  const pending = m.pendingPoints > 0 ? onTheWayText(m.pendingCents, m.pendingPoints) : "";
+  const awaiting = m.awaitingEmail
+    ? `${creditText(m.awaitingEmail.cents)} · ${pointsText(m.awaitingEmail.points)} waiting for an email on your account`
+    : "";
+  return { reading: readingText(m, memberRate(m)), under: underBalanceText(m, now), facts: [ends, paused, pending, awaiting].filter(Boolean) };
+}
+
+/**
+ * The reading beside the big number on two lines, as the canvas draws it ("already in your account" over "1,478
+ * points"): the words and the dot stay in the text (read aloud, copied, tested); only the dot is set as a line break.
+ */
+function readingTwoLinesHTML(reading: string): string {
+  const at = reading.indexOf(" · ");
+  if (at < 0) return escapeHtml(reading);
+  return `${escapeHtml(reading.slice(0, at))}<span class="cw-cc-dot"> · </span>${escapeHtml(reading.slice(at + 3))}`;
+}
+
+/** A fact pill whose leading euro figure is bold ("<b>€20.00</b> of it until Mon 21 Dec"). */
+function factPillHTML(text: string, cls = ""): string {
+  const lead = /^([−-]?€[\d,]+\.\d{2})(.*)$/s.exec(text);
+  const inner = lead ? `<b>${escapeHtml(lead[1])}</b>${escapeHtml(lead[2])}` : escapeHtml(text);
+  return `<span class="cw-pill cw-cc-fact${cls ? ` ${cls}` : ""}" ${M}>${inner}</span>`;
+}
+
+/** W-5: the review-hold sentence on the account pages (same words and hook as the Hero's). */
+function accountHoldHTML(m: { onHold?: boolean }): string {
+  return m.onHold === true ? `<p class="cw-note cw-cc-hold" ${M} data-cw-circle="on-hold"><span>${escapeHtml(ON_HOLD_TEXT)}</span></p>` : "";
+}
+
+/**
+ * Overview's Circle card (account-elevation WP4, the approved canvas's `p_home` card): the "Carisma Circle" head with
+ * its link to Credit & rewards; her jewel beside her level, the balance, the reading and the dated line; the small
+ * track to the next stone; what the next level unlocks; the conditions with Terms and "See all five levels". The long
+ * lists (what credit buys, ways to earn, activity) live on Credit & rewards only. "" for null.
  */
 export function circleOverviewHTML(
   m: CircleModel | null,
   x: CircleExtras & {
     rewards?: CircleReward[] | null;
     activity?: { items: CircleActivityItem[]; nextCursor: string | null } | null;
-    /** The public status's retail boost (the "Spa products" card); unknown → no card. */
+    /** The public status's retail boost (kept for hosts that pass it; the Overview no longer draws ways to earn). */
     retailBoostPct?: number | null;
   } = {},
 ): string {
   if (!m) return "";
+  const t = terms(x);
+  const { reading, under, facts } = balanceLines(m, x.now ?? Date.now());
+  const unlocks = unlocksList(ownPerksOf(m), nextPerksOf(m), m.pointsPerEuro, m.earnPerEuro);
+  // The ONE next step above the track: a level on its way (the server's sentence, X2), else the level's gap (R5.3).
+  const nextStep = circleOnItsWayText(m) || levelSentenceText(m);
+  const lines = [reading, under.text].filter(Boolean).map((l) => escapeHtml(l));
+  const levels = m.levels.length
+    ? `${NB}· <a class="cw-link" href="${CIRCLE_HREF}#levels">${escapeHtml(`See all ${countWord(m.levels.length)} levels`)}</a>`
+    : "";
   return (
-    `<section class="cw-circle-ov cw-rise cc-dash" aria-labelledby="cw-circle-ov-title" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview">` +
-    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-ov-title">Carisma Circle</h2>` +
-    `<a class="cw-section__more" href="${CIRCLE_HREF}">Credit &amp; rewards${ARROW}</a></div>` +
-    `<div class="cc-dash__panel" data-cw-jewel-hover>` +
-    // The track beside it says the next step (X2: one track per block, never the same sentence twice).
-    circleHeroHTML(m, { ...x, say: "" }) +
-    `<div class="cc-dash__level">${circleLevelColumnHTML(m, x)}</div></div>` +
-    `<div class="cw-circle-slot" data-cw-circle-slot="ov-rewards">${circleRewardsHTML(x.rewards ?? null, m.points, { art: x.art, photo: x.photo, pointsPerEuro: m.pointsPerEuro })}</div>` +
-    `<div class="cw-circle-slot" data-cw-circle-slot="ov-earn">${circleWaysCardsHTML(m, { retailBoostPct: x.retailBoostPct ?? null })}</div>` +
-    `<div class="cw-circle-slot" data-cw-circle-slot="ov-activity">${x.activity ? circleActivityHTML(m, x.activity, { limit: 3, moreHref: CIRCLE_HREF }) : ""}</div>` +
+    `<section class="cw-card cw-card--tint cw-cc-ov cw-rise" aria-labelledby="cw-circle-ov-title" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview" data-cw-jewel-hover>` +
+    `<div class="cw-cc-ov__head"><h2 class="cw-section__title" id="cw-circle-ov-title">Carisma Circle</h2>${tlinkHTML("Credit & rewards", CIRCLE_HREF)}</div>` +
+    `<div class="cw-cc-ov__top" data-cw-circle="hero">` +
+    `<span class="cw-cc-jewel cw-cc-jewel--ov">${slot(m.level.key, m.progressBp / 10000, 176, "full", x)}</span>` +
+    `<div class="cw-cc-ov__fig">` +
+    `<p class="cw-cc-lvl" ${M}>${escapeHtml(m.level.label)}</p>` +
+    `<p class="cw-num cw-num--lg cw-cc-bal" ${M}>${escapeHtml(creditText(m.creditCents))}</p>` +
+    (lines.length ? `<p class="cw-sub cw-cc-read${under.ending ? " cw-cc-read--ending" : ""}" ${M}>${lines.join("<br>")}</p>` : "") +
+    facts.map((f) => `<p class="cw-fine cw-cc-line" ${M}>${escapeHtml(f)}</p>`).join("") +
+    accountHoldHTML(m) +
+    `</div></div>` +
+    (nextStep ? `<p class="cw-t3 cw-cc-next" ${M}>${escapeHtml(nextStep)}</p>` : "") +
+    circleAccountTrackHTML(m, x) +
+    (unlocks.length && m.nextLevel
+      ? `<div class="cc-gives cw-cc-unlocks"><p class="cc-eyebrow">${escapeHtml(`${m.nextLevel.label} unlocks`)}</p>` +
+        `<ul>${unlocks.map((u) => `<li>${escapeHtml(u)}</li>`).join("")}</ul></div>`
+      : "") +
+    `<p class="cw-fine cw-cc-cond">${withTermsHTML(conditionsText(m.brands), t)}${levels}</p>` +
     `</section>`
   );
 }
@@ -642,18 +774,23 @@ export function circleOverviewHTML(
 /* ── Wallet line ───────────────────────────────────────────────────────── */
 
 /**
- * Carisma credit as its own line in the Wallet, NOT added to "Available to
- * spend" (points pay one whole treatment, never part of a bill). "" when null.
+ * Carisma credit as its own card in the Wallet (account-elevation WP4, the canvas's `p_wallet` card), NOT added to
+ * "Available to spend" (points pay one whole treatment, never part of a bill): her small jewel, "Carisma credit", the
+ * balance, the reading, the conditions with Terms, and the link to Credit & rewards (the hooked link). "" when null.
  */
-export function circleWalletLineHTML(m: CircleModel | null): string {
+export function circleWalletLineHTML(m: CircleModel | null, x: CircleExtras = {}): string {
   if (!m) return "";
   return (
-    `<a class="cw-strip cw-rise cw-circle-strip" href="${CIRCLE_HREF}" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="wallet">` +
-    `<span class="cw-strip__icon">${COIN}</span>` +
-    `<span class="cw-strip__text"><span class="cw-strip__label">Carisma credit</span>` +
-    `<span class="cw-strip__value" ${M}>${escapeHtml(m.display)}</span>` +
-    `<span class="cw-strip__note">${escapeHtml(conditionsText(m.brands))}</span></span>` +
-    `<span class="cw-strip__arrow" aria-hidden="true">${ARROW}</span></a>`
+    `<section class="cw-card cw-card--tint cw-cc-wallet cw-rise" aria-label="Carisma credit">` +
+    `<span class="cw-cc-jewel cw-cc-jewel--wallet">${slot(m.level.key, m.progressBp / 10000, 104, "small", x)}</span>` +
+    `<div class="cw-cc-wallet__fig">` +
+    `<p class="cw-label">Carisma credit</p>` +
+    `<p class="cw-num cw-num--md cw-cc-bal" ${M}>${escapeHtml(creditText(m.creditCents))}</p>` +
+    `<p class="cw-sub cw-cc-read" ${M}>${readingTwoLinesHTML(readingText(m, memberRate(m)))}</p>` +
+    `<p class="cw-fine cw-cc-cond">${withTermsHTML(conditionsText(m.brands), terms(x))}</p>` +
+    `</div>` +
+    `<a class="cw-tlink cw-cc-wallet__link" href="${CIRCLE_HREF}" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="wallet">Credit &amp; rewards${iconSVG("arrow", 15)}</a>` +
+    `</section>`
   );
 }
 
@@ -710,51 +847,211 @@ export interface CircleViewInput extends CircleExtras {
   retailBoostPct?: number | null;
 }
 
-function memberNumberHTML(m: CircleModel): string {
-  if (!m.member.number) return "";
+/**
+ * Credit & rewards' hero band (account-elevation WP4, the canvas's `p_rewards` top): her jewel large on a soft glow
+ * (the side column, first), "Carisma Circle · Level 3 · Ruby", the page's h1, the balance as the big number with the
+ * reading, the dated / on-the-way / paused lines as fact pills, the review hold, the kit's ONE action (its label and
+ * target), the quiet link to the Wallet, the conditions with Terms. Every state keeps the Hero's sentences (the
+ * shared `circleHeroHTML`, used by the thank-you page, is not touched).
+ */
+export function circleRewardsHeroHTML(m: CircleModel, x: CircleExtras = {}): string {
+  const { reading, under, facts } = balanceLines(m, x.now ?? Date.now());
+  const pills = [under.text ? factPillHTML(under.text, under.ending ? "cw-cc-fact--ending" : "") : "", ...facts.map((f) => factPillHTML(f))].filter(Boolean);
+  const action = spendable(m)
+    ? `<a class="cw-btn cw-btn--primary cw-btn--lg" href="${CIRCLE_HREF}#rewards">${escapeHtml(actionText(m))}</a>`
+    : x.bookHref
+      ? `<a class="cw-btn cw-btn--primary cw-btn--lg" href="${escapeHtml(x.bookHref)}">${escapeHtml(actionText(m))}</a>`
+      : "";
+  const fig =
+    `<div class="cw-cc-herofig" data-cw-circle="hero">` +
+    `<div class="cw-big cw-cc-big" ${M}><span class="cw-num cw-num--xl cw-cc-bal">${escapeHtml(creditText(m.creditCents))}</span>` +
+    (reading ? `<span class="cw-sub cw-cc-read">${readingTwoLinesHTML(reading)}</span>` : "") +
+    `</div>` +
+    (pills.length ? `<div class="cw-pills cw-cc-facts">${pills.join("")}</div>` : "") +
+    accountHoldHTML(m) +
+    `<div class="cw-actions cw-cc-heroacts">${action}${tlinkHTML("Gift cards and packages are in your Wallet", "/account/wallet")}</div>` +
+    `<p class="cw-fine cw-cc-cond">${withTermsHTML(conditionsText(m.brands), terms(x))}</p>` +
+    `</div>`;
   return (
-    `<section class="cw-section cw-rise cc-member" aria-label="Your member number" data-cw-circle="member">` +
-    `<p class="cw-label">Your member number</p><p class="cc-member__n" ${M}>${escapeHtml(m.member.number)}</p>` +
-    `<p class="cw-fine">For reference only: at reception your Carisma app card or the desk code is what pays with points.</p>` +
-    `</section>`
+    `<div class="cw-cc-top cw-rise" data-cw-circle="balance" data-cw-jewel-hover>` +
+    heroHTML({
+      variant: "jewel",
+      eyebrow: `Carisma Circle · ${m.level.label}`,
+      title: "Credit & rewards",
+      titleHTML: accentTitleHTML("Credit & rewards", "rewards"),
+      sideHTML: `<span class="cw-cc-jewel cw-cc-jewel--hero">${slot(m.level.key, m.progressBp / 10000, 264, "full", x)}</span>`,
+      extraHTML: fig,
+    }) +
+    `</div>`
   );
+}
+
+/**
+ * Where the journey's path is filled to, in percent of the path (first stone → last stone): her own stone's place
+ * plus her progress to the next one; 100 at the top level. `index` = her level's place in the API's table (0 =
+ * Level 1). Unit-tested: five levels, Level 3 at 42% → 60.5.
+ */
+export function journeyFillPct(count: number, index: number, progressBp: number, top: boolean): number {
+  if (count <= 1 || top) return 100;
+  const i = Math.max(0, Math.min(count - 1, index));
+  const p = Math.max(0, Math.min(1, (Number(progressBp) || 0) / 10000));
+  return Math.round(Math.min(100, ((i + (i >= count - 1 ? 0 : p)) / (count - 1)) * 100) * 10) / 10;
+}
+
+/**
+ * Her level's benefits with the live perks merged in (account-elevation WP4): the kit's benefit lines, where the
+ * perks read carries the free Spa days its own line replaces the benefit's ("1 free Spa day this year · 1 left" +
+ * Book it, as the perks block wrote it), the early-access line when something is upcoming (R5.7), and no deposit
+ * once. Every row only while ITS perk is live (X2 / BE-i).
+ */
+function benefitsWithPerksHTML(m: CircleModel, p: CirclePerks | null, spaDayHref: string | null | undefined): { items: string[]; perks: boolean } {
+  const own = ownPerksOf(m);
+  const live = own?.live ?? null;
+  const items: string[] = [];
+  let perks = false;
+  const spa = p && live?.spaDays === true ? spaDaysText(p) : "";
+  const spaRow = spa
+    ? `<li class="cw-cc-perk"><span ${M}>${escapeHtml(spa)}</span>` +
+      (p?.spaDays && p.spaDays.left > 0 && spaDayHref ? `<a class="cw-link cc-link" href="${escapeHtml(spaDayHref)}">Book it</a>` : "") +
+      `</li>`
+    : "";
+  let spaPlaced = false;
+  for (const g of benefitsList(own, m.pointsPerEuro, m.earnPerEuro)) {
+    if (spaRow && /free Spa days? every year$/.test(g)) {
+      items.push(spaRow);
+      spaPlaced = perks = true;
+      continue;
+    }
+    items.push(`<li>${escapeHtml(g)}</li>`);
+  }
+  if (spaRow && !spaPlaced) {
+    items.push(spaRow);
+    perks = true;
+  }
+  if (p && live?.earlyAccess === true && p.earlyAccess.hours > 0 && p.earlyAccess.upcoming.length) {
+    const soon = p.earlyAccess.upcoming
+      .map((u) => {
+        const when = maltaWhen(u.opensAtForYou);
+        return `<span class="cw-cc-soon">${escapeHtml(u.name)}${when ? ` · ${escapeHtml(`opens for you ${when}`)}` : ""}</span>`;
+      })
+      .join("");
+    items.push(`<li class="cw-cc-perk">${escapeHtml(earlyAccessText(p.earlyAccess.hours))}${soon}</li>`);
+    perks = true;
+  }
+  if (p && live?.noDeposit === true && p.noDeposit.active && !items.some((i) => i.includes(escapeHtml(NO_DEPOSIT_TEXT)))) {
+    items.push(`<li class="cw-cc-perk">${escapeHtml(NO_DEPOSIT_TEXT)}</li>`);
+    perks = true;
+  }
+  return { items, perks };
+}
+
+/**
+ * The level journey (account-elevation WP4; id `levels`, replacing "All five levels" and the small next-level
+ * card): "Your next level" with the kit's "… more this year to reach …" sentence (or the server's "on its way"
+ * sentence) and "… of … paid this year"; five stones standing above one path (hers large and marked "You are here",
+ * the next marked "Next", later ones dimmed), a node under each, the path filled to her progress, each stone with the
+ * kit's level name, threshold and rate; then what the next level unlocks and her level's benefits with the perks
+ * merged in; then "Your level counts …". At the top level the journey is complete and nothing says "Next". On a phone
+ * the journey runs down the page. "" without the API's level table.
+ */
+export function circleJourneyHTML(m: CircleModel, x: CircleExtras & { perks?: CirclePerks | null } = {}): string {
+  if (!m.levels.length) return "";
+  const levels = [...m.levels].sort((a, b) => a.number - b.number);
+  const at = Math.max(0, levels.findIndex((l) => l.key === m.level.key));
+  const top = !m.nextLevel;
+  const fill = journeyFillPct(levels.length, at, m.progressBp, top);
+  const sentence = circleOnItsWayText(m) || levelSentenceText(m);
+  const paid = paidLineHTML(m);
+  const stones = levels
+    .map((l, i) => {
+      const you = i === at;
+      const done = i < at;
+      const next = !top && m.nextLevel?.key === l.key;
+      const rate = rateText(l.multiplier, m.pointsPerEuro, m.earnPerEuro);
+      const when = l.thresholdCents <= 0 ? "When you join" : `${creditText(l.thresholdCents).replace(/\.00$/, "")} paid in a calendar year`;
+      const cls = `cw-cc-stone${you ? " cw-cc-stone--you" : done ? " cw-cc-stone--done" : next ? " cw-cc-stone--next" : " cw-cc-stone--far"}`;
+      return (
+        `<li class="${cls}"${you ? ' aria-current="step"' : ""}>` +
+        `<span class="cw-cc-stone__jewel">${you ? slot(l.key, m.progressBp / 10000, 112, "small", x) : slot(l.key, 1, 64, "icon", x)}</span>` +
+        `<span class="cw-node${you ? " cw-node--current" : done ? "" : " cw-node--open"} cw-cc-stone__node" aria-hidden="true"></span>` +
+        `<span class="cw-cc-stone__text"><b>${escapeHtml(l.label)}</b><span>${escapeHtml(when)}</span>` +
+        (rate ? `<span>${escapeHtml(`${rate}${NB}back`)}</span>` : "") +
+        (you ? chipHTML("You are here", "current", "cw-cc-stone__chip") : next ? chipHTML("Next", "next", "cw-cc-stone__chip") : "") +
+        `</span></li>`
+      );
+    })
+    .join("");
+  const own = ownPerksOf(m);
+  const unlocks = unlocksList(own, nextPerksOf(m), m.pointsPerEuro, m.earnPerEuro);
+  const until = !top && m.level.number > 1 && m.heldUntil ? maltaDayLong(m.heldUntil) : "";
+  const gives = benefitsWithPerksHTML(m, x.perks ?? null, x.spaDayHref);
+  const aria = top ? m.level.label : paidLineText({ ...m, spendThisYearCents: m.spendThisYearCents }) || `${fill}% of the way to ${m.nextLevel?.label ?? ""}`;
+  const cols =
+    (!top && unlocks.length && m.nextLevel
+      ? `<div class="cc-unlocks cw-cc-col"><p class="cc-eyebrow">${escapeHtml(`${m.nextLevel.label} unlocks`)}</p>` +
+        `<ul>${unlocks.map((u) => `<li>${escapeHtml(u)}</li>`).join("")}</ul></div>`
+      : "") +
+    (gives.items.length
+      ? `<div class="cc-gives cw-cc-col cw-cc-col--own"${gives.perks ? ' data-cw-circle="perks"' : ""}>` +
+        `<p class="cc-eyebrow"${gives.perks ? ' id="cw-circle-perks-title"' : ""}><span>${escapeHtml(`Your ${m.level.label} benefits`)}</span>` +
+        (until ? `<span class="cc-gives__until">${escapeHtml(`until${NB}${until.replace(/ /g, NB)}`)}</span>` : "") +
+        `</p><ul>${gives.items.join("")}</ul></div>`
+      : "");
+  return (
+    `<section class="cw-card cw-cc-journey cw-rise" id="levels" aria-labelledby="cw-circle-levels-title" data-cw-circle="levels">` +
+    `<div class="cw-cc-journey__in" data-cw-circle="your-level">` +
+    `<div class="cw-cc-journey__cap"><div><h2 class="cw-label" id="cw-circle-levels-title">${top ? "Your level" : "Your next level"}</h2>` +
+    (sentence ? `<p class="cw-t3 cw-cc-journey__next" ${M}>${escapeHtml(sentence)}</p>` : "") +
+    `</div>` +
+    (paid ? `<p class="cw-sub cw-cc-journey__paid" ${M}>${paid}${toGoText(m) ? `${NB}· ${escapeHtml(toGoText(m))}` : ""}</p>` : "") +
+    `</div>` +
+    `<div class="cw-cc-journey__track" style="--cw-cc-n:${levels.length}">` +
+    `<div class="cw-cc-journey__path" data-cw-circle="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fill)}" aria-label="${escapeHtml(aria)}">` +
+    `<span class="cw-cc-journey__fill" style="--cw-cc-fill:${fill}%"></span></div>` +
+    `<ol class="cw-cc-stones" role="list" aria-label="${escapeHtml(`The ${countWord(levels.length)} levels`)}">${stones}</ol>` +
+    `</div>` +
+    (cols ? `<div class="cw-cc-cols">${cols}</div>` : "") +
+    `<p class="cw-fine cw-cc-journey__foot">${escapeHtml("Your level counts what you pay in a calendar year. It lasts the rest of the year you reach it and all of the next.")}</p>` +
+    `</div></section>`
+  );
+}
+
+/** "Your member number" and the fine print with "Terms of Carisma Circle", as one card. */
+function memberCardHTML(m: CircleModel, t: string | null): string {
+  const age = ageLineText(m.minAge);
+  const fine =
+    `<p class="cw-fine cw-cc-fineprint">${escapeHtml(PROMISE_QUALIFIER)}${age ? ` ${escapeHtml(`${age}.`)}` : ""}` +
+    `${t ? ` ${termsLinkHTML(t, "Terms of Carisma Circle")}` : ""}</p>`;
+  const number = m.member.number
+    ? `<div class="cc-member cw-cc-member" aria-label="Your member number" data-cw-circle="member">` +
+      `<p class="cw-label">Your member number</p><p class="cw-num cw-num--sm cw-cc-member__n" ${M}>${escapeHtml(m.member.number)}</p>` +
+      `<p class="cw-fine">For reference only: at reception your Carisma app card or the desk code is what pays with points.</p>` +
+      `</div>`
+    : "";
+  return `<section class="cw-card cw-cc-membercard cw-rise" aria-label="Carisma Circle">${number}${fine}</section>`;
 }
 
 /** The whole Credit & rewards page body. "" when the member read is null. */
 export function circleViewHTML(input: CircleViewInput | null): string {
   if (!input) return "";
   const m = input.me;
-  const own = ownPerksOf(m);
-  const age = ageLineText(m.minAge);
   const t = terms(input);
   return (
     `<div class="cw-rec cw-circle" data-cw-qc="${CIRCLE_V2_QC}">` +
-    `<section class="cw-rise cc-view__top" aria-label="Carisma Circle" data-cw-circle="balance" data-cw-jewel-hover>` +
-    // The track under it says the next step (X2: never the same sentence twice in one block).
-    circleHeroHTML(m, { ...input, say: "" }) +
-    // W-16 (KIT-2): the Overview's right column — "Your next level", the track, "Your Level 3 · Ruby benefits".
-    `<div class="cc-view__track" data-cw-circle="your-level">${circleLevelColumnHTML(m, { ...input, levelsHref: "#levels" })}</div>` +
-    `</section>` +
-    `<div id="rewards">${circleRewardsHTML(input.rewards, m.points, { art: input.art, photo: input.photo, pointsPerEuro: m.pointsPerEuro })}</div>` +
+    circleRewardsHeroHTML(m, input) +
+    circleJourneyHTML(m, input) +
+    `<div id="rewards">${circleRewardCardsHTML(input.rewards, m.points, { art: input.art, photo: input.photo, pointsPerEuro: m.pointsPerEuro })}</div>` +
     // ADDENDUM KIT-4: "Your card", empty and hidden; browser.ts fills it only when the availability read answers
     // circle.<platform>: true on an iPhone/iPad (Safari) or Android (Chrome) AND the host passed circleWallet.
     `<div class="cw-circle-slot" id="your-card" data-cw-circle-slot="your-card" hidden></div>` +
-    (m.levels.length
-      ? `<section class="cw-section cw-rise" id="levels" aria-labelledby="cw-circle-levels-title" data-cw-circle="levels">` +
-        `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-levels-title">${escapeHtml(`All ${countWord(m.levels.length)} levels`)}</h2></div>` +
-        circleLadderHTML(m.levels, m.level, m.pointsPerEuro, { ...input, earnPerEuro: m.earnPerEuro }) +
-        `<p class="cw-fine">${escapeHtml("Your level counts what you pay in a calendar year. It lasts the rest of the year you reach it and all of the next.")}</p>` +
-        `</section>`
-      : "") +
-    // BE-i: a perk row only while her own `perks.live` says that perk is switched on.
-    circlePerksHTML(input.perks ?? null, { spaDayHref: input.spaDayHref, live: own?.live ?? null }) +
-    // W-16 (KIT-2): "More ways to earn" as the Overview's cards (the "Spa products" card fills in once the host's
-    // public status answers with its retail boost, as on the Overview).
+    // W-16 (KIT-2): "More ways to earn" (the "Spa products" row fills in once the host's public status answers with
+    // its retail boost).
     `<div class="cw-circle-slot" data-cw-circle-slot="rw-earn">${circleWaysCardsHTML(m, { retailBoostPct: input.retailBoostPct ?? null, moneyLine: true })}</div>` +
     circleActivityHTML(m, input.activity) +
-    memberNumberHTML(m) +
-    `<p class="cw-fine cw-prose">${escapeHtml(PROMISE_QUALIFIER)}${age ? ` ${escapeHtml(`${age}.`)}` : ""}${t ? ` ${termsLinkHTML(t, "Terms of Carisma Circle")}` : ""}</p>` +
+    `<div class="cw-half cw-cc-tail">` +
+    memberCardHTML(m, t) +
     circlePrefsSlotHTML(input.prefs ?? null, { whatsapp: input.whatsappPref !== false }) +
+    `</div>` +
     circleLeaveFootHTML() +
     `</div>`
   );
@@ -767,7 +1064,7 @@ export function circleLeftViewHTML(
   if (!input) return "";
   return (
     `<div class="cw-rec cw-circle cw-circle--left" data-cw-qc="${CIRCLE_V2_QC}">` +
-    `<section class="cw-circle-left-wrap cw-rise" aria-label="Carisma Circle" data-cw-circle="left-view">` +
+    `<section class="cw-card cw-card--tint cw-circle-left-wrap cw-rise" aria-label="Carisma Circle" data-cw-circle="left-view">` +
     circleLeftCardHTML(input.left, "primary", input.firstLevelLabel ?? "") +
     `</section>` +
     circlePrefsSlotHTML(input.prefs ?? null, { whatsapp: input.whatsappPref !== false }) +
@@ -779,8 +1076,8 @@ export function circleLeftViewHTML(
 export function circleMinorViewHTML(minor: { minAge: number | null } | null): string {
   if (!minor) return "";
   return (
-    `<div class="cw-rec cw-circle" data-cw-qc="${CIRCLE_V2_QC}"><section class="cw-section cw-rise" data-cw-circle="minor-view">` +
-    `<p class="cw-circle__line">${escapeHtml(minorText(minor.minAge))}</p></section></div>`
+    `<div class="cw-rec cw-circle" data-cw-qc="${CIRCLE_V2_QC}"><section class="cw-card cw-rise" data-cw-circle="minor-view">` +
+    `<p class="cw-sub cw-circle__line">${escapeHtml(minorText(minor.minAge))}</p></section></div>`
   );
 }
 
@@ -789,9 +1086,9 @@ export function circleMinorViewHTML(minor: { minAge: number | null } | null): st
 function circleLeaveFootHTML(): string {
   return (
     `<section class="cw-circle-leave" aria-labelledby="cw-circle-leave-title" data-cw-circle="leave">` +
-    `<h2 class="cw-label" id="cw-circle-leave-title">Leave Carisma Circle</h2>` +
-    `<p class="cw-fine">You can leave at any time. Leaving gives up your Carisma credit, and we show you exactly how much before you confirm.</p>` +
-    `<button type="button" class="cw-link cw-circle-leave__btn" data-cw-circle-leave>Leave Carisma Circle</button>` +
+    `<h2 class="cw-vh" id="cw-circle-leave-title">Leave Carisma Circle</h2>` +
+    `<p class="cw-fine">You can leave at any time. Leaving gives up your Carisma credit, and we show you exactly how much before you confirm. ` +
+    `<button type="button" class="cw-link cw-circle-leave__btn" data-cw-circle-leave>Leave Carisma Circle</button></p>` +
     `</section>`
   );
 }
@@ -969,12 +1266,12 @@ export function circlePrefsHTML(
   if (!p) return "";
   const whatsapp = opts.whatsapp !== false;
   return (
-    `<section class="cw-section cw-rise cw-circle-prefs" aria-labelledby="cw-circle-prefs-title" data-cw-circle="prefs">` +
-    `<div class="cw-section__head"><h2 class="cw-section__title" id="cw-circle-prefs-title">Offers and reminders</h2></div>` +
-    `<div class="cw-card cw-circle-prefs__card">` +
+    `<section class="cw-card cw-rise cw-circle-prefs" aria-labelledby="cw-circle-prefs-title" data-cw-circle="prefs">` +
+    `<h2 class="cw-section__title cw-label" id="cw-circle-prefs-title">Offers and reminders</h2>` +
+    `<div class="cw-circle-prefs__card">` +
     offersRowHTML(p, "email", busy) +
     (whatsapp ? offersRowHTML(p, "whatsapp", busy) : "") +
-    `<p class="cw-fine">${
+    `<p class="cw-fine cw-circle-prefs__fine">${
       whatsapp
         ? "Optional, and not needed for Carisma Circle. No credit is given for ticking these. Untick either box at any time to stop."
         : "Optional, and not needed for Carisma Circle. No credit is given for ticking this. Untick it at any time to stop."
