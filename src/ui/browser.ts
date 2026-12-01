@@ -25,8 +25,6 @@ import {
   circleOverviewHTML,
   circleOverviewLeftHTML,
   circleOverviewMinorHTML,
-  circleActivityHTML,
-  circleRewardsHTML,
   circleCardBlockHTML,
   circleWalletPlatform,
   nextPerksOf,
@@ -1425,6 +1423,9 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
     circleRail,
     circleOverview: places.overview,
     circleRewardsRail: places.rewards,
+    // Overview's Refer a friend row reads its headline from the mount's own figures ("Give €20. Get up to €100.").
+    referLadder: opts.referLadder ?? null,
+    referFriendOffer: opts.referFriendOffer ?? null,
   };
   /** Every shell this mount paints knows the site, so the rail shows only this site's sections. */
   const shellHTML = (o: Parameters<typeof portalShellHTML>[0]): string =>
@@ -1511,29 +1512,8 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
   let circleNow: CircleState | null | undefined = circleRail ? undefined : null;
   /** "Offers and reminders" as the server last answered it (Credit & rewards only). */
   let prefsNow: CirclePrefs | null = null;
-  /** Overview's reward cards and three activity rows, read once per mount after the member read says live. */
-  let overviewExtrasOnce: Promise<{ rewards: unknown; activity: unknown }> | null = null;
-  const fillOverviewExtras = (model: Extract<CircleState, { kind: "live" }>["model"]) => {
-    if (!fetchImpl) return;
-    overviewExtrasOnce ??= Promise.all([
-      readJsonOrNull(fetchImpl, "/api/auth/proxy/client/loyalty/rewards"),
-      readJsonOrNull(fetchImpl, "/api/auth/proxy/client/loyalty/activity?limit=3"),
-    ]).then(([rewards, activity]) => ({ rewards, activity }));
-    void overviewExtrasOnce.then(({ rewards, activity }) => {
-      const r = qs(mount, '[data-cw-circle-slot="ov-rewards"]');
-      if (r && !r.innerHTML) {
-        r.innerHTML = circleRewardsHTML(readCircleRewards(rewards), model.points, {
-          art: opts.circleArt,
-          photo: opts.circleRewardPhoto,
-          pointsPerEuro: model.pointsPerEuro,
-        });
-      }
-      const a = qs(mount, '[data-cw-circle-slot="ov-activity"]');
-      if (a && !a.innerHTML) {
-        a.innerHTML = circleActivityHTML(model, readCircleActivity(activity, model.pointsPerEuro), { limit: 3, moreHref: CIRCLE_HREF });
-      }
-    });
-  };
+  // account-elevation (WP7): the Overview's reward cards, activity rows and ways to earn moved to Credit & rewards, so
+  // the Overview no longer reads /loyalty/rewards, /loyalty/activity or the public status for slots it does not draw.
   const fillCircle = () => {
     if (!circleNow) return;
     // Live or left, the member has a Credit & rewards page to reach (under the minimum age: the one line only).
@@ -1545,7 +1525,7 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
     const liveModel = circleNow.kind === "live" ? circleNow.model : null;
     const greet = listingOk && liveModel ? qs(mount, '[data-cw-circle-slot="greet"]') : null;
     if (greet && liveModel && !greet.innerHTML) {
-      const line = circleMemberLineHTML(liveModel);
+      const line = circleMemberLineHTML(liveModel, opts.circlePoster ?? null);
       if (line) {
         greet.innerHTML = line;
         greet.removeAttribute?.("hidden");
@@ -1575,23 +1555,17 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
       if (circleNow.kind === "live") {
         // Filed under the portal mount: paint() and openPanel() free them before the next innerHTML.
         hydrateHere(home);
-        fillOverviewExtras(circleNow.model);
         bindCircleInstagram(doc, fetchImpl);
         bindCircleCopy(doc);
-        // KIT-2: the "Spa products" card waits for the public status's retail boost (never a typed 50%).
-        const model = circleNow.model;
-        void readHostStatus(opts).then((st) => {
-          const earn = qs(mount, '[data-cw-circle-slot="ov-earn"]');
-          if (!st || !(st.retailBoostPct > 0) || !earn || !current()) return;
-          earn.innerHTML = circleWaysCardsHTML(model, { retailBoostPct: st.retailBoostPct });
-        });
       }
     }
     if (circleNow.kind !== "live") return;
     const wallet = qs(mount, '[data-cw-circle-slot="wallet"]');
     if (wallet && !wallet.innerHTML) {
-      wallet.innerHTML = circleWalletLineHTML(circleNow.model);
+      wallet.innerHTML = circleWalletLineHTML(circleNow.model, { poster: opts.circlePoster ?? null });
       wallet.removeAttribute?.("hidden");
+      // The wallet card's jewel turns live like the Overview's (filed under the portal mount, freed on repaint).
+      hydrateHere(wallet);
     }
   };
   /** A box on for some brands only is drawn ticked AND indeterminate (a property, not an attribute). */
