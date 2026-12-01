@@ -23,7 +23,9 @@ import {
   titleFor,
   mountAccountPortal,
 } from "../dist/ui/index.js";
-import { PORTAL_RECORDS_CSS } from "../dist/ui/styles/index.js";
+import { PORTAL_RECORDS_CSS as RECORDS_ONLY_CSS, PORTAL_REFER_CSS } from "../dist/ui/styles/index.js";
+// WP1 (account-elevation): the Refer rules are their own sheet now, emitted right after the records sheet.
+const PORTAL_RECORDS_CSS = RECORDS_ONLY_CSS + "\n" + PORTAL_REFER_CSS;
 import { isAllowed } from "../dist/index.js";
 
 /** What a browser would decode an attribute or text node to. */

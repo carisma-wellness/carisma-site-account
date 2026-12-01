@@ -11,8 +11,6 @@
  * quiet surface + hairline system as the booking cards, so the four record
  * pages read as one family with Overview and Bookings.
  */
-import { PORTAL_REFER_CSS, PORTAL_REFER_PHONE_CSS } from "./refer.js";
-
 const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 export const PORTAL_RECORDS_CSS = `
@@ -429,7 +427,6 @@ export const PORTAL_RECORDS_CSS = `
 .carisma-portal .cw-mnote { font-size: 14px; line-height: 21px; color: var(--cw-account-muted); max-width: 60ch; text-wrap: pretty; }
 .carisma-portal .cw-mnote a { white-space: nowrap; }
 
-${PORTAL_REFER_CSS}
 
 /* ── Phones ──────────────────────────────────────────────────────────── */
 @media (max-width: 1023.98px) {
@@ -462,7 +459,6 @@ ${PORTAL_REFER_CSS}
   .carisma-portal .cw-mfact + .cw-mfact { border-left: 0; border-top: 1px solid var(--cw-account-line); }
   .carisma-portal .cw-mfact__value { font-size: 18px; text-align: right; }
   .carisma-portal .cw-mctl__do { justify-items: stretch; }
-${PORTAL_REFER_PHONE_CSS}
 }
 @media (prefers-reduced-motion: reduce) {
   .carisma-portal :is(.cw-gift, .cw-gift:hover) { transform: none; transition: none; }

@@ -1,6 +1,6 @@
 /**
  * Refer a friend, moved out of records.ts (account-elevation WP1, 1 Dec 2026).
- * Same contract as every portal sheet: every rule starts `.carisma-portal`.
+ * Same contract as every portal sheet: every rule starts `.carisma-portal`. Emitted right after the records sheet.
  */
 export const PORTAL_REFER_CSS = `/* ── Refer a friend ──────────────────────────────────────────────────── */
 /* One card: the deal (what the friend gets, what you get), then the code with
@@ -126,10 +126,9 @@ export const PORTAL_REFER_CSS = `/* ── Refer a friend ───────�
 .carisma-portal .cw-refer__status { margin: 0; }
 .carisma-portal .cw-refer__status--ok { color: var(--cw-account-ok-text); }
 .carisma-portal .cw-refer__remind { min-height: 40px; }
-`;
 
-/** The phone rules (max-width 599.98px) for the same page. */
-export const PORTAL_REFER_PHONE_CSS = `  .carisma-portal .cw-refer { padding: 20px; gap: 20px; }
+@media (max-width: 599.98px) {
+  .carisma-portal .cw-refer { padding: 20px; gap: 20px; }
   .carisma-portal .cw-refer__deal { grid-template-columns: minmax(0, 1fr); }
   .carisma-portal .cw-refer__side { padding: 0; }
   .carisma-portal .cw-refer__side + .cw-refer__side { padding: 18px 0 0; margin-top: 18px; border-left: 0; border-top: 1px solid var(--cw-account-line); }
@@ -140,4 +139,6 @@ export const PORTAL_REFER_PHONE_CSS = `  .carisma-portal .cw-refer { padding: 20
   .carisma-portal .cw-refer__card { padding: 16px; }
   .carisma-portal .cw-refer__copy { flex: 1 1 100%; }
   .carisma-portal .cw-refer__switch { width: 100%; }
-  .carisma-portal .cw-refer__tab { flex: 1 1 0; padding: 0 8px; }`;
+  .carisma-portal .cw-refer__tab { flex: 1 1 0; padding: 0 8px; }
+}
+`;
