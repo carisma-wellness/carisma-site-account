@@ -424,8 +424,9 @@ test("a cancellation lands on Bookings with a toast; other visits stay silent", 
 
 test("the booking stylesheet ships the sheet, the pinned bar and the 44px targets", () => {
   assert.match(PORTAL_BOOKING_CSS, /\.cw-dialog::backdrop/);
-  assert.match(PORTAL_BOOKING_CSS, /max-height: 88vh/);
-  assert.match(PORTAL_BOOKING_CSS, /border-radius: 16px 16px 0 0/);
+  // account-elevation WP6: on a phone (the kit's 760 query) the sheet still rises from the bottom edge, capped below
+  // the screen's height, with its top corners rounded (the parts' 28 px sheet radius).
+  assert.match(PORTAL_BOOKING_CSS, /@media \(max-width: 760px\) \{[\s\S]*?\.cw-dialog \{[^}]*max-height: 90vh;[^}]*margin: auto 0 0;[^}]*border-radius: 28px 28px 0 0;/);
   assert.match(PORTAL_BOOKING_CSS, /backdrop-filter: blur\(12px\)/);
   // account-elevation: the bar's ground is the page's own token set (--cw-acct2-*), still 92% over the page.
   assert.match(PORTAL_BOOKING_CSS, /color-mix\(in srgb, var\(--cw-acct2-g1\) 92%, transparent\)/);

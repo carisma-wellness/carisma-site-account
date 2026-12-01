@@ -324,7 +324,7 @@ try { hydrateAll(document, { fetchImpl, navigate: base.navigate, storage: base.s
 mountAccountPortal(document, opts);
 {
   const steps = ${JSON.stringify(OPEN_STEPS[params.get("open") || ""] || [])};
-  const waitFor = (sel, ms = 8000) => new Promise((res) => {
+  const waitFor = (sel, ms = 20000) => new Promise((res) => {
     const t0 = Date.now();
     const look = () => { const el = document.querySelector(sel); if (el) return res(el); if (Date.now() - t0 > ms) return res(null); setTimeout(look, 120); };
     look();
