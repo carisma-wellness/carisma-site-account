@@ -243,8 +243,9 @@ test("W-4 liftPct: booked-not-paid spend from the API only, placed with her leve
   strict.equal(liftPct({ ...t, nextLevel: null, pendingSpendCents: 9000 }, 100), 0, "Level 5: no next stone, no hatch");
   const html = circleTrackHTML({ ...t, pendingSpendCents: 9000 });
   strict.match(html, /style="left:42%;width:18%"/);
-  strict.match(circleOverviewHTML(readCircle({ ...MARIA, pendingSpendCents: 9000 }), { now: NOV1 }), /cc-bar__lift[^>]*width:18%/);
-  strict.doesNotMatch(circleOverviewHTML(readCircle(MARIA), { now: NOV1 }), /cc-bar__lift/);
+  // account-elevation WP4: the Overview card's own path draws the same hatched end.
+  strict.match(circleOverviewHTML(readCircle({ ...MARIA, pendingSpendCents: 9000 }), { now: NOV1 }), /cw-cc-lift[^>]*style="left:42%;width:18%"/);
+  strict.doesNotMatch(circleOverviewHTML(readCircle(MARIA), { now: NOV1 }), /cw-cc-lift/);
 });
 
 test("W-4 liftPct (review WEB-3 major #2): a level held over from last year, spend this year below its own threshold", () => {
@@ -299,7 +300,8 @@ test("W-5 onHold: the hold sentence under the balance on menu, Hero and Credit a
 test("W-6 /me.rebookNext ({appointmentId, startAt, points, cents}, BE-4) draws the first 'More ways to earn' card", () => {
   const m = readCircle({ ...MARIA, rebookNext: { appointmentId: "a1", startAt: "2026-11-20T14:00:00.000Z", points: 119, cents: 595 } });
   const html = circleWaysCardsHTML(m);
-  strict.match(html, /data-cw-circle-way="rebook"[\s\S]*Book your next visit before you leave[\s\S]*<b>\+€5\.95<\/b>.·.119.points[\s\S]*on Friday’s visit/);
+  // account-elevation WP4: a row; its line under the title, its ONE figure (euro over points) on the right.
+  strict.match(html, /data-cw-circle-way="rebook"[\s\S]*Book your next visit before you leave[\s\S]*on Friday’s visit[\s\S]*>\+€5\.95<small>119.points<\/small>/);
   strict.equal(readCircleSummary({ ...SUMMARY_BE4, rebookNext: { appointmentId: "a1", startAt: "2026-11-20T14:00:00.000Z", points: 119, cents: 595 } }).rebookNext.points, 119);
   strict.doesNotMatch(circleWaysCardsHTML(readCircle({ ...MARIA, rebookNext: null })), /data-cw-circle-way="rebook"/);
 });
@@ -320,17 +322,24 @@ test("W-13 sign-in line: '+€2.50 · 50 points when you sign in with your email
 test("W-16 Credit and rewards: 'Your next level', the track, 'Your Level 3 · Ruby benefits', the More-ways cards, counsel's line", () => {
   const m = readCircle(MARIA);
   const view = circleViewHTML({ me: m, activity: null, rewards: null, now: NOV1 });
-  strict.match(view, /data-cw-circle="your-level"><p class="cc-eyebrow">Your next level<\/p>/);
+  // account-elevation WP4: the level journey (id levels) carries "Your next level", the five stones on one path and her
+  // benefits; it replaces both the right column and the "All five levels" list.
+  strict.match(view, /data-cw-circle="your-level"><div class="cw-cc-journey__cap"><div><h2 class="cw-label" id="cw-circle-levels-title">Your next level<\/h2>/);
   strict.match(view, /<span>Your Level.3.· Ruby benefits<\/span><span class="cc-gives__until">until.31.Dec.2027<\/span>/);
-  strict.match(view, /href="#levels">See all five levels<\/a>/, "the ladder is on this page");
+  strict.doesNotMatch(view, /See all five levels/, "the journey IS the levels on this page");
   strict.match(view, /data-cw-circle-slot="rw-earn"><section [^>]*data-cw-circle="earn-cards"/);
   strict.match(view, /Every €1 you pay on eligible treatments at Carisma Spa earns credit too\./);
   strict.doesNotMatch(view, /data-cw-circle="earn"[ >]/, "the old list is gone from this page");
-  // One track per block: the Hero says no next step of its own here.
-  strict.equal((view.match(/class="cc cc-track/g) || []).length, 1);
-  // Level 5: "Your level", no unlock list.
+  // One track per block: the Hero says no next step of its own here; the journey's path is the one track.
+  strict.equal((view.match(/data-cw-circle="track"/g) || []).length, 1);
+  strict.doesNotMatch(view, /class="cc cc-track/);
+  strict.match(view, /<li class="cw-cc-stone cw-cc-stone--you" aria-current="step">[\s\S]*?You are here[\s\S]*?<li class="cw-cc-stone cw-cc-stone--next">[\s\S]*?>Next<\/span>/);
+  // Level 5: "Your level", the journey complete, no unlock list, nothing marked "Next".
   const top = readCircle({ ...MARIA, level: { key: "diamond", number: 5, name: "Platinum", label: "Level 5 · Platinum", heldUntil: "2027-12-31" }, nextLevel: null, nextLevelPerks: null, levelSentence: "" });
-  strict.match(circleViewHTML({ me: top, activity: null, rewards: null, now: NOV1 }), /<p class="cc-eyebrow">Your level<\/p>/);
-  // The Overview's own panel is unchanged by the extraction.
-  strict.match(circleOverviewHTML(m, { now: NOV1 }), /<div class="cc-dash__level"><p class="cc-eyebrow">Your next level<\/p>[\s\S]*href="\/account\/rewards#levels">See all five levels/);
+  const topView = circleViewHTML({ me: top, activity: null, rewards: null, now: NOV1 });
+  strict.match(topView, /<h2 class="cw-label" id="cw-circle-levels-title">Your level<\/h2>/);
+  strict.match(topView, /--cw-cc-fill:100%/);
+  strict.doesNotMatch(topView, />Next<\/span>|unlocks<\/p>/);
+  // The Overview card: the next step, the track, then "See all five levels" to the journey.
+  strict.match(circleOverviewHTML(m, { now: NOV1 }), /<p class="cw-t3 cw-cc-next"[\s\S]*data-cw-circle="track"[\s\S]*href="\/account\/rewards#levels">See all five levels/);
 });

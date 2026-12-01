@@ -344,7 +344,7 @@ export function circleOverviewLeftHTML(l: CircleLeftModel | null, firstLevelLabe
   if (!l) return "";
   return (
     `<section class="cw-card cw-card--tint cw-cc-ov cw-cc-ov--left cw-circle-ov cw-rise" aria-labelledby="cw-circle-ov-title" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview-left">` +
-    `<div class="cw-cc-ov__head"><h2 class="cw-label" id="cw-circle-ov-title">Carisma Circle</h2>${tlinkHTML("Credit & rewards", CIRCLE_HREF)}</div>` +
+    `<div class="cw-cc-ov__head"><h2 class="cw-section__title" id="cw-circle-ov-title">Carisma Circle</h2>${tlinkHTML("Credit & rewards", CIRCLE_HREF)}</div>` +
     circleLeftCardHTML(l, "secondary", firstLevelLabel) +
     `</section>`
   );
@@ -740,7 +740,7 @@ export function circleOverviewHTML(
     : "";
   return (
     `<section class="cw-card cw-card--tint cw-cc-ov cw-rise" aria-labelledby="cw-circle-ov-title" data-cw-qc="${CIRCLE_V2_QC}" data-cw-circle="overview" data-cw-jewel-hover>` +
-    `<div class="cw-cc-ov__head"><h2 class="cw-label" id="cw-circle-ov-title">Carisma Circle</h2>${tlinkHTML("Credit & rewards", CIRCLE_HREF)}</div>` +
+    `<div class="cw-cc-ov__head"><h2 class="cw-section__title" id="cw-circle-ov-title">Carisma Circle</h2>${tlinkHTML("Credit & rewards", CIRCLE_HREF)}</div>` +
     `<div class="cw-cc-ov__top" data-cw-circle="hero">` +
     `<span class="cw-cc-jewel cw-cc-jewel--ov">${slot(m.level.key, m.progressBp / 10000, 176, "full", x)}</span>` +
     `<div class="cw-cc-ov__fig">` +
@@ -1257,7 +1257,7 @@ export function circlePrefsHTML(
   const whatsapp = opts.whatsapp !== false;
   return (
     `<section class="cw-card cw-rise cw-circle-prefs" aria-labelledby="cw-circle-prefs-title" data-cw-circle="prefs">` +
-    `<h2 class="cw-label" id="cw-circle-prefs-title">Offers and reminders</h2>` +
+    `<h2 class="cw-section__title cw-label" id="cw-circle-prefs-title">Offers and reminders</h2>` +
     `<div class="cw-circle-prefs__card">` +
     offersRowHTML(p, "email", busy) +
     (whatsapp ? offersRowHTML(p, "whatsapp", busy) : "") +
