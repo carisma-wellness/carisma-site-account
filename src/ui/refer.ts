@@ -11,22 +11,19 @@ import {
   REFERRAL_BRANDS,
   REFERRAL_BRAND_NAME,
   euroShort,
-  mailtoHref,
   offerHeadline,
   readFriendOffer,
   referralBrandKey,
-  referralEmailBody,
-  referralEmailSubject,
   referralLink,
   referralLadderTotals,
   referralLinkLabel,
   referralRemindMessage,
   referralShareMessage,
-  smsHref,
   whatsappHref,
   type ReferralBrandKey,
   type ReferralFriendOffer,
 } from "./referral.js";
+import { avatarHTML, chipHTML, heroHTML, iconSVG, iconTileHTML, noteHTML, rowHTML, rowsHTML, sectionHTML, type ChipTone } from "./parts.js";
 import {
   GIFT_ICON,
   emptyHTML,
@@ -126,6 +123,10 @@ export interface ReferModel {
   ladder: Array<{ friend: number; cents: number }> | null;
   /** Friends who have qualified so far (on its way or rewarded). */
   qualified: number;
+  /** Of those, the friends whose reward is already the member's (`rewarded`): the ladder's "Yours" steps. */
+  rewarded: number;
+  /** The member's first name (the page context), for "A gift from {name}" on the invitation. Null when unknown. */
+  memberName: string | null;
 }
 
 /** One brand's share panel on the refer view. */
@@ -288,6 +289,8 @@ export function buildReferModel(body: unknown, ctx: RecordsContext = {}): ReferM
     ? ctx.referLadder.filter((s) => s && Number.isFinite(s.cents) && s.cents >= 0).map((s, i) => ({ friend: i + 1, cents: Math.round(s.cents) }))
     : null;
   const qualified = friends.filter((f) => f.status === "on_its_way" || f.status === "rewarded").length;
+  const rewarded = friends.filter((f) => f.status === "rewarded").length;
+  const memberName = String(ctx.memberName ?? "").trim().split(/\s+/)[0] || null;
 
   return {
     code,
@@ -300,6 +303,8 @@ export function buildReferModel(body: unknown, ctx: RecordsContext = {}): ReferM
     brands,
     ladder,
     qualified,
+    rewarded,
+    memberName,
   };
 }
 
@@ -313,18 +318,19 @@ export function referShareText(p: ReferProgrammeView, code: string): string {
   return referralShareMessage({ brand: key, brandName: p.brandName, offer: p.friend, link });
 }
 
-const FRIEND_CHIP: Record<ReferFriendStatus, { label: string; tone: string }> = {
-  claimed: { label: "Joined, not booked", tone: "neutral" },
-  joined: { label: "Booked", tone: "neutral" },
-  on_its_way: { label: "On its way", tone: "ok" },
+const FRIEND_CHIP: Record<ReferFriendStatus, { label: string; tone: ChipTone }> = {
+  claimed: { label: "Joined, not booked", tone: "quiet" },
+  joined: { label: "Booked", tone: "quiet" },
+  on_its_way: { label: "On its way", tone: "due" },
   rewarded: { label: "Yours", tone: "ok" },
-  no_voucher: { label: "No reward for this one", tone: "neutral" },
-  not_eligible: { label: "Didn't qualify", tone: "neutral" },
+  no_voucher: { label: "No reward for this one", tone: "quiet" },
+  not_eligible: { label: "Didn't qualify", tone: "quiet" },
   withdrawn: { label: "Withdrawn", tone: "bad" },
 };
 
+/** One friend: the initial disc, the name as the kit shows it, the brand, the state chip, Remind where offered. */
 function friendRowHTML(f: ReferFriendView, m: ReferModel): string {
-  const chip = (FRIEND_CHIP as Record<string, { label: string; tone: string } | undefined>)[f.status];
+  const chip = (FRIEND_CHIP as Record<string, { label: string; tone: ChipTone } | undefined>)[f.status];
   const name = f.firstName ? `${f.firstName}${f.initial && f.initial !== "?" ? ` ${f.initial.replace(/\.?$/, ".")}` : ""}` : f.initial;
   const letter = (f.firstName || f.initial).replace(/[^\p{L}\p{N}]/gu, "").charAt(0) || "?";
   // Remind: only for a friend who saved the gift and has not booked. It PREPARES a WhatsApp message the
@@ -332,65 +338,74 @@ function friendRowHTML(f: ReferFriendView, m: ReferModel): string {
   const panel = (f.brandKey ? m.brands.find((b) => b.key === f.brandKey) : null) ?? m.brands[0] ?? null;
   const remind =
     f.status === "claimed" && panel && panel.link
-      ? `<a class="cw-btn cw-btn--quiet cw-refer__remind" target="_blank" rel="noopener noreferrer" data-cw-refer-remind ` +
+      ? `<a class="cw-btn cw-btn--secondary cw-btn--sm cw-refer__remind" target="_blank" rel="noopener noreferrer" data-cw-refer-remind ` +
         `href="${escapeHtml(
           whatsappHref(
             referralRemindMessage({ brand: panel.key, brandName: panel.brandName, offer: panel.offer, link: panel.link, friendFirstName: f.firstName }),
           ),
-        )}">Remind<span class="cw-vh"> ${escapeHtml(f.firstName || "your friend")} on WhatsApp (opens in a new tab)</span></a>`
+        )}">${iconSVG("wa", 16)}Remind<span class="cw-vh"> ${escapeHtml(f.firstName || "your friend")} on WhatsApp (opens in a new tab)</span></a>`
       : "";
-  return (
-    `<div class="cw-doc cw-refer__friend" role="listitem" ${M}>` +
-    `<span class="cw-refer__initial" aria-hidden="true">${escapeHtml(letter)}</span>` +
-    `<div class="cw-doc__main"><div class="cw-doc__title">${escapeHtml(name)}</div>` +
-    (chip ? `<p class="cw-doc__meta cw-refer__status cw-refer__status--${chip.tone}">${escapeHtml(chip.label)}</p>` : "") +
-    (f.brandName && m.brands.length > 1 ? `<p class="cw-doc__meta">${escapeHtml(f.brandName)}</p>` : "") +
-    `</div>` +
-    remind +
-    `</div>`
-  );
+  return rowHTML({
+    leadHTML: avatarHTML(letter),
+    titleHTML: escapeHtml(name),
+    subHTML: f.brandName ? escapeHtml(f.brandName) : undefined,
+    actionsHTML: (chip ? chipHTML(chip.label, chip.tone, "cw-refer__status") : "") + remind || undefined,
+    cls: "cw-refer__friend",
+    attrs: `role="listitem" ${M}`,
+  });
 }
 
-/** The share row for one brand: Copy link (bare URL), WhatsApp, Email, Text, native share, Copy message. */
+/**
+ * One brand's panel: the link with Copy link, Share on WhatsApp (the page's one filled button) and Copy message,
+ * the message as the friend will read it, then the code for a friend who types it. CEO, 1 Dec 2026: email, text
+ * and "More ways to share" are gone.
+ */
 function sharePanelHTML(b: ReferBrandPanel, code: string, active: boolean): string {
   const attrs = `class="cw-refer__panel" data-cw-refer-panel="${b.key}" role="tabpanel" id="cw-refer-panel-${b.key}" aria-labelledby="cw-refer-tab-${b.key}"${active ? "" : " hidden"}`;
   if (!b.canRefer || !b.link) {
-    return `<div ${attrs}><p class="cw-refer__blocked">${escapeHtml(b.blockedText ?? "Your code can't be shared here yet.")}</p></div>`;
+    return (
+      `<div ${attrs}><div class="cw-note cw-refer__blockednote">${iconSVG("clock", 16)}` +
+      `<p class="cw-refer__blocked">${escapeHtml(b.blockedText ?? "Your code can't be shared here yet.")}</p></div></div>`
+    );
   }
-  const input = { brand: b.key, brandName: b.brandName, offer: b.offer, link: b.link };
-  const message = referralShareMessage(input);
-  const subject = referralEmailSubject(input);
+  const message = referralShareMessage({ brand: b.key, brandName: b.brandName, offer: b.offer, link: b.link });
   return (
     `<div ${attrs}>` +
     `<div class="cw-refer__linkrow">` +
     `<p class="cw-refer__url" ${M}>${escapeHtml(referralLinkLabel(b.link))}</p>` +
-    `<button type="button" class="cw-btn cw-btn--primary cw-refer__copy" data-cw-refer-copy="${escapeHtml(b.link)}" data-cw-refer-done="Link copied.">Copy link</button>` +
+    `<button type="button" class="cw-btn cw-btn--secondary cw-refer__copy" data-cw-refer-copy="${escapeHtml(b.link)}" data-cw-refer-done="Link copied.">${iconSVG("copy", 16)}Copy link</button>` +
     `</div>` +
     `<div class="cw-refer__ways" role="group" aria-label="Share your ${escapeHtml(b.brandName)} link">` +
-    `<a class="cw-refer__way" data-cw-refer-way="whatsapp" href="${escapeHtml(whatsappHref(message))}" target="_blank" rel="noopener noreferrer">Share on WhatsApp<span class="cw-vh"> (opens in a new tab)</span></a>` +
-    `<a class="cw-refer__way" data-cw-refer-way="email" href="${escapeHtml(mailtoHref(subject, referralEmailBody(input)))}">Send by email</a>` +
-    `<a class="cw-refer__way" data-cw-refer-way="text" href="${escapeHtml(smsHref(message))}">Text message</a>` +
-    `<button type="button" class="cw-refer__way" data-cw-refer-share data-cw-refer-title="${escapeHtml(subject)}" ` +
-    `data-cw-refer-text="${escapeHtml(message)}" data-cw-refer-url="">More ways to share</button>` +
-    `<button type="button" class="cw-refer__way" data-cw-refer-copy="${escapeHtml(message)}" data-cw-refer-done="Message copied. Paste it anywhere.">Copy message</button>` +
+    `<a class="cw-btn cw-btn--primary cw-btn--lg cw-refer__way cw-refer__way--wa" data-cw-refer-way="whatsapp" href="${escapeHtml(whatsappHref(message))}" target="_blank" rel="noopener noreferrer">${iconSVG("wa", 18)}Share on WhatsApp<span class="cw-vh"> (opens in a new tab)</span></a>` +
+    `<button type="button" class="cw-btn cw-btn--secondary cw-btn--lg cw-refer__way" data-cw-refer-copy="${escapeHtml(message)}" data-cw-refer-done="Message copied. Paste it anywhere.">${iconSVG("copy", 16)}Copy message</button>` +
     `</div>` +
     `<p class="cw-refer__preview" ${M}><span class="cw-label">What they'll get</span>${escapeHtml(message)}</p>` +
-    `<p class="cw-refer__typed">Or they type your code when they pay: <strong class="cw-refer__codeinline" ${M}>${escapeHtml(code)}</strong></p>` +
+    `<p class="cw-refer__typed"><span>Or they type your code when they pay</span><strong class="cw-refer__codeinline" ${M}>${escapeHtml(code)}</strong></p>` +
     `</div>`
   );
 }
 
-/** "Give €20. Get up to €100." + the sentence under it, from the API's numbers only. */
-function referHeadHTML(m: ReferModel, lead: ReferBrandPanel | null): string {
+/** The friend's offer, said once for the headline, the lede and the invitation (the API's numbers only). */
+function offerWords(lead: ReferBrandPanel | null): { give: string | null; giveAmount: string | null; minSpend: string | null } {
   const offer = lead?.offer ?? null;
-  const give = offerHeadline(offer);
-  const giveAmount = offer?.type === "AMOUNT_OFF" && offer.valueCents ? euroShort(offer.valueCents) : null;
+  return {
+    give: offerHeadline(offer),
+    giveAmount: offer?.type === "AMOUNT_OFF" && offer.valueCents ? euroShort(offer.valueCents) : null,
+    minSpend: offer?.minSpendCents ? euroShort(offer.minSpendCents) : null,
+  };
+}
+
+/** "Give €20." + "Get up to €100." (the second sentence takes the accent) and the sentence under it. */
+function referHeroHTML(m: ReferModel, lead: ReferBrandPanel | null): string {
+  const { give, giveAmount, minSpend } = offerWords(lead);
   const total = m.ladder ? m.ladder.reduce((a, s) => a + s.cents, 0) : 0;
-  const title = [giveAmount ? `Give ${giveAmount}.` : give ? `Give ${give}.` : "Give a gift.", total > 0 ? `Get up to ${euroShort(total)}.` : ""]
-    .filter(Boolean)
-    .join(" ");
+  const first = giveAmount ? `Give ${giveAmount}.` : give ? `Give ${give}.` : "Give a gift.";
+  const second = total > 0 ? `Get up to ${euroShort(total)}.` : "";
+  const titleHTML = second
+    ? `${escapeHtml(first)}<br><span class="cw-acc cw-nw">${escapeHtml(second)}</span>`
+    : `<span class="cw-acc">${escapeHtml(first)}</span>`;
   const friendLine = give
-    ? `Your friend gets ${give} their first visit${offer?.minSpendCents ? ` of ${euroShort(offer.minSpendCents)} or more` : ""}.`
+    ? `Your friend gets ${give} their first visit${minSpend ? ` of ${minSpend} or more` : ""}.`
     : lead?.programme?.offerText
       ? `Your friend gets ${lead.programme.offerText}.`
       : "";
@@ -402,29 +417,92 @@ function referHeadHTML(m: ReferModel, lead: ReferBrandPanel | null): string {
   } else if (lead?.programme?.rewardText) {
     youLine = ` Once they've been, you get ${lead.programme.rewardText.replace(/\.$/, "")}.`;
   }
+  const lede = `${friendLine}${youLine}`.trim();
+  return heroHTML({
+    eyebrow: "Refer a friend",
+    title: `${first} ${second}`.trim(),
+    titleHTML,
+    subHTML: lede ? escapeHtml(lede) : undefined,
+    sideHTML: inviteHTML(m, lead),
+  });
+}
+
+/**
+ * The friend's invitation as a keepsake: "A gift from {name}", the offer large, the condition, the code. Only
+ * where this brand can share: a card that cannot be used here is not drawn.
+ */
+function inviteHTML(m: ReferModel, lead: ReferBrandPanel | null): string {
+  if (!lead || !lead.canRefer || !lead.link || !m.code) return "";
+  const { give, minSpend } = offerWords(lead);
+  const offerText = lead.programme?.offerText ?? "";
+  if (!give && !offerText) return "";
+  const from = m.memberName ? `A gift from ${m.memberName}` : "A gift for your friend";
+  const cond = give
+    ? `your first visit${minSpend ? ` of ${minSpend} or more` : ""} at ${lead.brandName}`
+    : `${offerText} at ${lead.brandName}`;
   return (
-    `<h2 class="cw-refer__title">${escapeHtml(title)}</h2>` +
-    (friendLine || youLine ? `<p class="cw-refer__lede">${escapeHtml(`${friendLine}${youLine}`.trim())}</p>` : "")
+    `<div class="cw-keepsake cw-refer__invite" ${M}>` +
+    `<div class="cw-refer__invitetop"><span class="cw-label">${escapeHtml(from)}</span>${iconSVG("gift", 22)}</div>` +
+    `<div>${give ? `<span class="cw-num cw-refer__offer">${escapeHtml(give)}</span>` : ""}<p class="cw-refer__cond">${escapeHtml(cond)}</p></div>` +
+    `<div class="cw-refer__invitefoot"><span class="cw-fine">Your code</span><span class="cw-refer__code">${escapeHtml(m.code)}</span></div>` +
+    `</div>`
   );
 }
 
-function ladderHTML(m: ReferModel): string {
+/** "1st friend", "2nd friend", "11th friend". */
+function ordinal(n: number): string {
+  const t = n % 100;
+  const s = t >= 11 && t <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+  return `${n}${s}`;
+}
+
+/** The kit's totals wording, one step at a time: "€20" + "for your first friend", "€50" + "in total for two". */
+function stepWords(cents: number[], i: number): { amount: string; words: string } {
+  const all = referralLadderTotals(cents.slice(0, i + 1)) ?? "";
+  const mine = all.split(", ").pop() ?? "";
+  const amount = euroShort(cents.slice(0, i + 1).reduce((a, c) => a + Math.round(c), 0));
+  return { amount, words: mine.startsWith(`${amount} `) ? mine.slice(amount.length + 1) : mine };
+}
+
+/**
+ * The reward ladder: one card per step standing above one path. Steps already the member's are "Yours", the
+ * qualified ones still being released "On its way", the first one ahead "Next". The footer carries the two
+ * figures from the rewards read (vouchers to spend, vouchers on their way) and the terms.
+ */
+function ladderHTML(m: ReferModel, lead: ReferBrandPanel | null): string {
   if (!m.ladder || !m.ladder.length) return "";
-  const n = m.ladder.length;
+  const cents = m.ladder.map((s) => s.cents);
+  const n = cents.length;
   const done = Math.min(m.qualified, n);
-  let run = 0;
-  const steps = m.ladder.map((s, i) => {
-    run += s.cents;
-    return `<li class="cw-refer__step${i < done ? " is-done" : ""}"><span class="cw-refer__dot" aria-hidden="true"></span><span>${escapeHtml(euroShort(run))}</span></li>`;
+  const won = Math.min(m.rewarded, done);
+  const steps = cents.map((_, i) => {
+    const { amount, words } = stepWords(cents, i);
+    const state = i < won ? "won" : i < done ? "way" : i === done ? "next" : "later";
+    const chip =
+      state === "won" ? chipHTML("Yours", "ok") : state === "way" ? chipHTML("On its way", "due") : state === "next" ? chipHTML("Next", "next") : "";
+    return (
+      `<li class="cw-refer__step cw-refer__step--${state}"><div class="cw-refer__reward">` +
+      `<div class="cw-refer__rh"><span class="cw-label">${ordinal(i + 1)} friend</span>${chip}</div>` +
+      `<div class="cw-refer__rv"><span class="cw-num cw-refer__amt">${escapeHtml(amount)}</span><span class="cw-fine">${escapeHtml(words)}</span></div>` +
+      `</div></li>`
+    );
   });
-  const earned = m.ladder.slice(0, done).reduce((a, s) => a + s.cents, 0);
+  const ahead = done < n ? stepWords(cents, done).amount : "";
+  const yours = m.rewards.reduce((a, g) => a + Math.max(0, g.balance), 0);
+  const totals =
+    yours > 0 || m.pending > 0
+      ? `<div class="cw-refer__tot" ${M}>` +
+        `<div><span class="cw-label">Yours</span><span class="cw-num">${escapeHtml(eur(yours))}</span></div>` +
+        `<div><span class="cw-label">On its way</span><span class="cw-num">${escapeHtml(eur(m.pending))}</span></div>` +
+        `</div>`
+      : "";
   return (
-    `<section class="cw-refer__ladder" aria-label="Your rewards so far">` +
-    `<p class="cw-refer__ladderhead"><span>${done} of ${n} friend${n === 1 ? "" : "s"}</span>` +
-    (earned > 0 ? `<span class="cw-refer__earned">${escapeHtml(euroShort(earned))} yours</span>` : "") +
-    `</p>` +
-    `<ol class="cw-refer__steps" role="list">${steps.join("")}</ol>` +
-    `</section>`
+    `<div class="cw-refer__cap">` +
+    `<div><h2 class="cw-label">Your rewards</h2><p class="cw-t3 cw-refer__count">${done} of ${n} friend${n === 1 ? "" : "s"}</p></div>` +
+    (ahead ? `<p class="cw-sub">One more friend takes you to <strong>${escapeHtml(ahead)} in total</strong></p>` : "") +
+    `</div>` +
+    `<ol class="cw-refer__ladder" role="list" style="--cw-refer-n:${n};--cw-refer-d:${done}">${steps.join("")}</ol>` +
+    `<div class="cw-refer__foot">${totals}${termsLineHTML(lead)}</div>`
   );
 }
 
@@ -432,7 +510,7 @@ function termsLineHTML(lead: ReferBrandPanel | null): string {
   const name = lead?.brandName ?? "Carisma";
   const href = lead?.termsUrl ?? "/referral-terms";
   return (
-    `<p class="cw-refer__terms">For friends new to ${escapeHtml(name)}, 18 or over. You're rewarded after their first paid visit. ` +
+    `<p class="cw-fine cw-refer__terms">For friends new to ${escapeHtml(name)}, 18 or over. You're rewarded after their first paid visit. ` +
     `<a class="cw-link" href="${escapeHtml(href)}">Terms</a></p>`
   );
 }
@@ -450,63 +528,67 @@ export function referHTML(m: ReferModel): string {
   }
 
   const lead = m.brands[0] ?? null;
-  let hero = "";
+  let top = "";
   if (live) {
-    const tabs =
-      m.brands.length > 1
-        ? `<div class="cw-refer__switch" role="tablist" aria-label="Which brand">` +
-          m.brands
-            .map(
-              (b, i) =>
-                `<button type="button" role="tab" class="cw-refer__tab" id="cw-refer-tab-${b.key}" aria-controls="cw-refer-panel-${b.key}" ` +
-                `aria-selected="${i === 0 ? "true" : "false"}" data-cw-refer-tab="${b.key}">${escapeHtml(b.brandName.replace(/^Carisma\s+/i, ""))}</button>`,
-            )
-            .join("") +
-          `</div>`
-        : "";
-    hero =
-      `<section class="cw-refer cw-rise" data-cw-refer="hub" aria-label="Refer a friend">` +
-      referHeadHTML(m, lead) +
-      `<div class="cw-refer__card">` +
-      `<p class="cw-label">Your link</p>` +
-      tabs +
+    const many = m.brands.length > 1;
+    const tabs = many
+      ? `<div class="cw-seg cw-refer__switch" role="tablist" aria-label="Which brand">` +
+        m.brands
+          .map(
+            (b, i) =>
+              `<button type="button" role="tab" class="cw-refer__tab" id="cw-refer-tab-${b.key}" aria-controls="cw-refer-panel-${b.key}" ` +
+              `aria-selected="${i === 0 ? "true" : "false"}" data-cw-refer-tab="${b.key}">${escapeHtml(b.brandName.replace(/^Carisma\s+/i, ""))}</button>`,
+          )
+          .join("") +
+        `</div>`
+      : "";
+    top =
+      referHeroHTML(m, lead) +
+      `<section class="cw-card cw-refer cw-refer__card cw-rise" data-cw-refer="hub" aria-label="Refer a friend">` +
+      `<div class="cw-refer__cardhead"><div><p class="cw-label">Your link</p>` +
+      (many ? `<p class="cw-sub">Where is your friend going? Each brand has its own link.</p>` : "") +
+      `</div>${tabs}</div>` +
       m.brands.map((b, i) => sharePanelHTML(b, m.code, i === 0)).join("") +
-      `</div>` +
-      ladderHTML(m) +
       `</section>`;
   } else {
-    hero =
-      `<section class="cw-settled cw-rise">` +
-      `<span class="cw-settled__icon">${GIFT_ICON}</span>` +
-      `<div><p class="cw-settled__title">Refer a friend is paused.</p>` +
-      `<p class="cw-settled__sub">Rewards you've already earned are still yours to spend.</p></div>` +
+    top =
+      `<section class="cw-card cw-refer__paused cw-rise">` +
+      iconTileHTML("gift") +
+      `<div><p class="cw-t3">Refer a friend is paused.</p>` +
+      `<p class="cw-sub">Rewards you've already earned are still yours to spend.</p></div>` +
       `</section>`;
   }
 
-  const vouchers =
-    m.rewards.length || m.pending > 0
-      ? `<section class="cw-section cw-rise">` +
-        sectionHead("Your rewards", m.rewards.length || undefined) +
-        (m.pending > 0 ? `<p class="cw-refer__pending" ${M}>${escapeHtml(eur(m.pending))} on its way</p>` : "") +
-        (m.rewards.length
-          ? `<ul class="cw-gifts" tabindex="0" role="list" aria-label="Referral rewards">${m.rewards.map(giftCardHTML).join("")}</ul>`
-          : "") +
+  // The rewards card: the ladder (live, with a ladder from the mount) or the kit's "on its way" line, then the
+  // referral-reward gift cards still to spend.
+  const ladder = live ? ladderHTML(m, lead) : "";
+  const pendingLine = !ladder && m.pending > 0 ? `<p class="cw-refer__pending" ${M}>${escapeHtml(eur(m.pending))} on its way</p>` : "";
+  const cards = m.rewards.length
+    ? `<ul class="cw-gifts cw-refer__gifts" tabindex="0" role="list" aria-label="Referral rewards">${m.rewards.map(giftCardHTML).join("")}</ul>`
+    : "";
+  const rewards =
+    ladder || pendingLine || cards
+      ? `<section class="cw-card cw-refer__rewards cw-rise">` +
+        (ladder || `<h2 class="cw-label">Your rewards${m.rewards.length ? ` <span class="cw-refer__n">${m.rewards.length}</span>` : ""}</h2>`) +
+        pendingLine +
+        cards +
         `</section>`
       : "";
 
   const friends = m.friends.length
-    ? `<section class="cw-section cw-rise">` +
-      sectionHead("Your friends", m.friends.length) +
-      `<div class="cw-docs" role="list">${m.friends.map((f) => friendRowHTML(f, m)).join("")}</div>` +
-      `<p class="cw-mnote">You'll only see a friend's first name until they book, then an initial. Never what they booked.</p>` +
-      `</section>`
+    ? sectionHTML(
+        "Your friends",
+        rowsHTML(m.friends.map((f) => friendRowHTML(f, m)), 'role="list"') +
+          `<p class="cw-fine cw-refer__privacy">You'll only see a friend's first name until they book, then an initial. Never what they booked.</p>`,
+        { count: m.friends.length, cls: "cw-rise cw-refer__friends" },
+      )
     : live
-      ? `<section class="cw-section cw-rise">` +
-        sectionHead("Your friends") +
-        `<p class="cw-mnote">When a friend saves your gift or books with your link, they'll appear here.</p>` +
-        `</section>`
+      ? sectionHTML("Your friends", noteHTML("When a friend saves your gift or books with your link, they'll appear here.", "friends"), {
+          cls: "cw-rise cw-refer__friends",
+        })
       : "";
 
-  return recordRoot("refer", hero + friends + vouchers + (live ? termsLineHTML(lead) : ""));
+  // With a ladder the terms sit in its footer; without one, at the foot of the page as before.
+  const terms = live && !ladder ? termsLineHTML(lead) : "";
+  return recordRoot("refer", top + rewards + friends + terms);
 }
-

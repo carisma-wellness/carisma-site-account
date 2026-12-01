@@ -1294,28 +1294,6 @@ function clipboardWrite(text: string): Promise<boolean> {
   }
 }
 
-type ShareData = { title?: string; text?: string; url?: string };
-
-/** The phone's share sheet. "unavailable" when there is none, so the caller can copy instead. */
-function nativeShare(data: ShareData): Promise<"shared" | "cancelled" | "unavailable"> {
-  const nav = (
-    globalThis as unknown as {
-      navigator?: { share?: (d: ShareData) => Promise<void>; canShare?: (d: ShareData) => boolean };
-    }
-  ).navigator;
-  if (!nav || typeof nav.share !== "function") return Promise.resolve("unavailable");
-  try {
-    if (typeof nav.canShare === "function" && !nav.canShare(data)) return Promise.resolve("unavailable");
-    return nav.share(data).then(
-      () => "shared" as const,
-      // Closing the sheet is the member's choice, not a failure to report.
-      (e: unknown) => ((e as { name?: string } | null)?.name === "AbortError" ? ("cancelled" as const) : ("unavailable" as const)),
-    );
-  } catch {
-    return Promise.resolve("unavailable");
-  }
-}
-
 /** Hand a file to the member: a Blob URL and a download link, clicked once. */
 function downloadFile(doc: MinimalDocument, name: string, text: string, type: string): boolean {
   const g = globalThis as unknown as {
@@ -2982,9 +2960,9 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
         if (movedEntry && !downloadCalendar(doc, movedEntry)) announce(mount, GENERIC_FAILURE, "bad");
         return;
       }
-      // Refer a friend: Copy puts the link or code on the clipboard; Share opens
-      // the phone's share sheet, and where there is none (most desktops) copies
-      // the link instead, so the button never does nothing.
+      // Refer a friend: Copy puts the link or the message on the clipboard and
+      // says so. (The share-sheet button went with "More ways to share", CEO
+      // 1 Dec 2026; WhatsApp is a plain wa.me link.)
       // The brand switch (Spa · Aesthetics · Slimming): one panel shows, the tabs say which.
       const tab = closestOf(t, "[data-cw-refer-tab]");
       if (tab) {
@@ -3006,27 +2984,6 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
         void clipboardWrite(value).then((ok) =>
           announce(mount, ok ? done : `Couldn't copy it. Select it here instead: ${value}`, ok ? "ok" : "bad"),
         );
-        return;
-      }
-      const shareBtn = closestOf(t, "[data-cw-refer-share]");
-      if (shareBtn) {
-        ev.preventDefault?.();
-        const url = shareBtn.getAttribute("data-cw-refer-url") || "";
-        const text = shareBtn.getAttribute("data-cw-refer-text") || "";
-        const title = shareBtn.getAttribute("data-cw-refer-title") || "";
-        void nativeShare(url ? { title, text, url } : { title, text }).then((outcome) => {
-          if (outcome !== "unavailable") return;
-          const fallback = url || text;
-          void clipboardWrite(fallback).then((ok) =>
-            announce(
-              mount,
-              ok
-                ? `${url ? "Link" : "Message"} copied. Paste it anywhere to share.`
-                : `Couldn't open sharing. Select it here instead: ${fallback}`,
-              ok ? "ok" : "bad",
-            ),
-          );
-        });
         return;
       }
       if (circleRail) {

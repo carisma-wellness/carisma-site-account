@@ -6,10 +6,6 @@
  * 1024 / 760 only. The pages are built from the parts in parts.ts (hero band, stat tiles, keepsake, rows, beads,
  * mini bar, definition grid, note); this sheet only places them and draws the two objects of their own: the gift
  * card (a keepsake) and the membership card (the brand's metal).
- *
- * The last block is NOT these pages': Refer a friend (refer.ts, WP5) still draws its friend rows with
- * `.cw-docs / .cw-doc*` and its paused state with `.cw-settled*`, so those rules stay exactly as they were until
- * that page is rebuilt.
  */
 const A = (name: string) => `var(--cw-acct2-${name})`;
 const MIX = (name: string, pct: number) => `color-mix(in srgb, var(--cw-acct2-${name}) ${pct}%, transparent)`;
@@ -203,53 +199,6 @@ export const PORTAL_RECORDS_CSS = `
 .carisma-portal .cw-mctl__note { max-width: 60ch; }
 .carisma-portal .cw-mnote a { white-space: nowrap; }
 
-/* ── Kept for Refer a friend (refer.ts draws these until WP5 rebuilds it) ── */
-.carisma-portal .cw-docs {
-  display: grid;
-  padding: 0 24px;
-  background: var(--cw-account-surface);
-  border: 1px solid var(--cw-account-line);
-  border-radius: var(--cw-account-radius);
-}
-.carisma-portal .cw-doc {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 18px;
-  align-items: center;
-  min-height: 72px;
-  padding: 14px 0;
-}
-.carisma-portal .cw-doc + .cw-doc { border-top: 1px solid var(--cw-account-line); }
-.carisma-portal .cw-doc__main { display: grid; gap: 3px; min-width: 0; }
-.carisma-portal .cw-doc__title { font-size: 16px; line-height: 22px; font-weight: 500; color: var(--cw-account-ink); overflow-wrap: anywhere; }
-.carisma-portal .cw-doc__meta { font-size: 14px; line-height: 18px; color: var(--cw-account-muted); }
-.carisma-portal .cw-settled {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 20px;
-  align-items: center;
-  padding: 24px 28px;
-  border-radius: var(--cw-account-radius);
-  background: var(--cw-account-ok-soft);
-  color: var(--cw-account-ok-text);
-}
-.carisma-portal .cw-settled__icon {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-}
-.carisma-portal .cw-settled__title {
-  font-family: var(--cw-account-display-font);
-  font-weight: var(--cw-account-display-weight);
-  font-size: 22px;
-  line-height: 28px;
-  color: var(--cw-account-ok-text);
-}
-.carisma-portal .cw-settled__sub { font-size: 14px; line-height: 20px; color: var(--cw-account-ok-text); margin-top: 2px; }
-
 /* ── Phones ──────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   .carisma-portal .cw-rec { gap: 32px; }
@@ -277,10 +226,6 @@ export const PORTAL_RECORDS_CSS = `
   .carisma-portal .cw-mcard { width: 100%; padding: 22px 24px; }
   .carisma-portal .cw-mcard__plan { font-size: 24px; }
   .carisma-portal .cw-mctl__do { justify-items: stretch; }
-  .carisma-portal .cw-docs { padding: 0 16px; }
-  .carisma-portal .cw-doc { gap: 14px; }
-  .carisma-portal .cw-settled { grid-template-columns: 40px minmax(0, 1fr); gap: 16px; padding: 20px; }
-  .carisma-portal .cw-settled__icon { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .carisma-portal .cw-gifts { scroll-behavior: auto; }
