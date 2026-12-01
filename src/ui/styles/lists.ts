@@ -82,6 +82,8 @@ export const PORTAL_LISTS_CSS = `
 }
 .carisma-portal .cw-next__reason .cw-reason { color: ${A("body")}; }
 .carisma-portal .cw-next .cw-actions { gap: 12px; }
+/* Two buttons side by side in a 404 px card (Confirm I'm coming + Cancel): a little less side padding. */
+.carisma-portal .cw-next .cw-actions > .cw-btn { padding: 0 22px; }
 .carisma-portal .cw-next__foot { margin-top: -6px; }
 
 /* A new member: the invitation in the same place, as the parts' empty card. */
@@ -157,6 +159,7 @@ export const PORTAL_LISTS_CSS = `
 /* ── Phones ──────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   .carisma-portal[data-cw-portal="home"] .cw-hero { grid-template-columns: minmax(0, 1fr); }
+  .carisma-portal .cw-appt { align-items: flex-start; }
   .carisma-portal .cw-appt .cw-row__actions { gap: 4px 18px; }
   .carisma-portal .cw-next { padding: 22px 20px 16px; }
   .carisma-portal .cw-next__row { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
