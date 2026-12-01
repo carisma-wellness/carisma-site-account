@@ -289,7 +289,9 @@ test("the ladder: Yours, On its way, Next from the friends read; the path runs t
   // NEGATIVE CONTROL: no friend yet → the first step is Next, the rest have no chip, the path is empty.
   const none = referHTML(buildReferModel(withFriends([]), SPA));
   assert.deepEqual([...none.matchAll(/cw-refer__step--([a-z]+)/g)].map((x) => x[1]), ["next", "later", "later"]);
-  assert.match(text(none), /0 of 3 friends One more friend takes you to €20 in total/);
+  assert.match(text(none), /0 of 3 friends/);
+  // WP7: before the first friend counts, the "one more friend" caption is left out (it read odd at €20 "in total").
+  assert.doesNotMatch(text(none), /One more friend/);
   // A joined (booked, not yet qualified) friend does not move the ladder.
   assert.match(referHTML(buildReferModel(withFriends(["joined"]), SPA)), /--cw-refer-d:0/);
 });

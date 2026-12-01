@@ -487,7 +487,8 @@ function ladderHTML(m: ReferModel, lead: ReferBrandPanel | null): string {
       `</div></li>`
     );
   });
-  const ahead = done < n ? stepWords(cents, done).amount : "";
+  // "One more friend takes you to …" only once a friend already counts (WP7): before the first friend it reads odd.
+  const ahead = done >= 1 && done < n ? stepWords(cents, done).amount : "";
   const yours = m.rewards.reduce((a, g) => a + Math.max(0, g.balance), 0);
   const totals =
     yours > 0 || m.pending > 0
