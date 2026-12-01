@@ -1,8 +1,8 @@
-/* Lab stand-in for the token block each site's globals.css will carry.
+/* Lab stand-in for the OLD --cw-account-* block (only with ?tokens=lab: the live sites' CSS carries the real one).
    Generated from Docs/member-account-portal-2026-09-22/critiques/tokens-final.json.
    The same selector and the same ground override go into every site. */
-body[data-lab-brand="spa"] .cw-account-page,
-body[data-lab-brand="spa"] #carisma-account-panel {
+body[data-lab-tokens="lab"][data-lab-brand="spa"] .cw-account-page,
+body[data-lab-tokens="lab"][data-lab-brand="spa"] #carisma-account-panel {
   --cw-account-ground: #FCF8F0;
   --cw-account-surface: #FFFFFF;
   --cw-account-ink: #2A2420;
@@ -40,8 +40,8 @@ body[data-lab-brand="spa"] #carisma-account-panel {
   --cw-account-bad-text: #8C2A1F;
   --cw-account-radius-control: 12px;
 }
-body[data-lab-brand="aesthetics"] .cw-account-page,
-body[data-lab-brand="aesthetics"] #carisma-account-panel {
+body[data-lab-tokens="lab"][data-lab-brand="aesthetics"] .cw-account-page,
+body[data-lab-tokens="lab"][data-lab-brand="aesthetics"] #carisma-account-panel {
   --cw-account-ground: #FFFFFF;
   --cw-account-surface: #F7FAFA;
   --cw-account-ink: #245052;
@@ -79,8 +79,8 @@ body[data-lab-brand="aesthetics"] #carisma-account-panel {
   --cw-account-bad-text: #8C2A1F;
   --cw-account-radius-control: 12px;
 }
-body[data-lab-brand="slimming"] .cw-account-page,
-body[data-lab-brand="slimming"] #carisma-account-panel {
+body[data-lab-tokens="lab"][data-lab-brand="slimming"] .cw-account-page,
+body[data-lab-tokens="lab"][data-lab-brand="slimming"] #carisma-account-panel {
   --cw-account-ground: #F6F4EF;
   --cw-account-surface: #FFFFFF;
   --cw-account-ink: #333333;
@@ -118,8 +118,8 @@ body[data-lab-brand="slimming"] #carisma-account-panel {
   --cw-account-bad-text: #8C2A1F;
   --cw-account-radius-control: 14px;
 }
-body[data-lab-brand="hair-clinic"] .cw-account-page,
-body[data-lab-brand="hair-clinic"] #carisma-account-panel {
+body[data-lab-tokens="lab"][data-lab-brand="hair-clinic"] .cw-account-page,
+body[data-lab-tokens="lab"][data-lab-brand="hair-clinic"] #carisma-account-panel {
   --cw-account-ground: #FBF7EF;
   --cw-account-surface: #FFFFFF;
   --cw-account-ink: #241F18;
@@ -157,8 +157,8 @@ body[data-lab-brand="hair-clinic"] #carisma-account-panel {
   --cw-account-bad-text: #8C2A1F;
   --cw-account-radius-control: 12px;
 }
-body[data-lab-brand="pulse"] .cw-account-page,
-body[data-lab-brand="pulse"] #carisma-account-panel {
+body[data-lab-tokens="lab"][data-lab-brand="pulse"] .cw-account-page,
+body[data-lab-tokens="lab"][data-lab-brand="pulse"] #carisma-account-panel {
   --cw-account-ground: #161411;
   --cw-account-surface: #1E1B17;
   --cw-account-ink: #F5F0EA;
@@ -198,11 +198,131 @@ body[data-lab-brand="pulse"] #carisma-account-panel {
 }
 /* The site wrapper paints the brand ground instead of the hard-coded #fff every
    site ships today — the rule that makes Pulse's title and header vanish. */
-.cw-account-page { background: var(--cw-account-ground, #fff); color: var(--cw-account-ink, #1c1917); }
+body[data-lab-tokens="lab"] .cw-account-page { background: var(--cw-account-ground, #fff); color: var(--cw-account-ink, #1c1917); }
 /* Slimming's phone header is 158px (stacked logo + pill), not the 70px the
    other four ship, and its .cw-account-page pads only 110px — so the tab row
    sits under the pill. The site's wrapper must clear its own header; the lab
    does it here so the portal is judged, not the offset. */
 @media (max-width: 1023.98px) {
-  body[data-lab-brand="slimming"] .cw-account-page { padding-top: 150px; }
+  body[data-lab-tokens="lab"][data-lab-brand="slimming"] .cw-account-page { padding-top: 150px; }
+}
+
+/* ── account-elevation (D2, 1 Dec 2026): the NEW portal token set, --cw-acct2-*, on .cw-account-page ONLY ─────────
+   Values = the approved canvas (canvas-src/acct.css), with the contrast fixes recorded in build/SITE-CSS.md.
+   The sites do not carry these yet, so the lab adds them (off with ?acct2=off to see the kit fallbacks alone).
+   Each block is exactly what build/SITE-CSS.md tells the site to paste, plus the wrapper rule (ground + padding). */
+body[data-lab-brand="spa"]:not([data-lab-acct2="off"]) .cw-account-page {
+  --cw-acct2-ink: #2A2420;
+  --cw-acct2-display: #2A2420;
+  --cw-acct2-body: #4A433C;
+  --cw-acct2-muted: #6B6156;
+  --cw-acct2-brand: #C2A05E;
+  --cw-acct2-deep: #A6822F;
+  --cw-acct2-text: #7E6016;
+  --cw-acct2-hair: #E8DFCD;
+  --cw-acct2-field: #A39378;
+  --cw-acct2-ok: #6E5A16;
+  --cw-acct2-ok-bg: #F6ECD6;
+  --cw-acct2-due: #8E4F45;
+  --cw-acct2-due-bg: #FBEEEA;
+  --cw-acct2-due-line: #F1D9D3;
+  --cw-acct2-bad: #8C2A1F;
+  --cw-acct2-bad-bg: #FBEAE7;
+  --cw-acct2-mark: #A6822F;
+  --cw-acct2-jgold: #A6822F;
+  --cw-acct2-g0: #FFFFFF;
+  --cw-acct2-g1: #FCF8F0;
+  --cw-acct2-g2: #FAF1E3;
+  --cw-acct2-tint: #FBEEEA;
+  --cw-acct2-tint2: #F6ECD6;
+  --cw-acct2-key: rgba(166,130,47,.42);
+  --cw-acct2-glow: rgba(243,218,213,.9);
+  --cw-acct2-shadow: 120,95,40;
+  --cw-acct2-metal: linear-gradient(145deg,#EBDCB2 0%,#C9A964 46%,#A9852F 100%);
+  --cw-acct2-metal-hover: linear-gradient(145deg,#E3D2A2 0%,#BF9D55 46%,#9C7826 100%);
+  --cw-acct2-on-metal: #14110F;
+  --cw-acct2-on-metal-shadow: 0 1px 0 rgba(255,255,255,.35);
+  --cw-acct2-acc: linear-gradient(176deg,#C9A964 0%,#A6822F 45%,#84651A 100%);
+  --cw-acct2-case: lowercase;
+  --cw-acct2-track: .05em;
+}
+body[data-lab-brand="aesthetics"]:not([data-lab-acct2="off"]) .cw-account-page {
+  --cw-acct2-ink: #1F3D40;
+  --cw-acct2-display: #245052;
+  --cw-acct2-body: #3F5557;
+  --cw-acct2-muted: #5A6E6F;
+  --cw-acct2-brand: #96B2B2;
+  --cw-acct2-deep: #4F7373;
+  --cw-acct2-text: #245052;
+  --cw-acct2-hair: #DAE6E4;
+  --cw-acct2-field: #7E9695;
+  --cw-acct2-ok: #1D4A44;
+  --cw-acct2-ok-bg: #E3EEEC;
+  --cw-acct2-due: #7A5210;
+  --cw-acct2-due-bg: #FBF1DE;
+  --cw-acct2-due-line: #EFDFBE;
+  --cw-acct2-bad: #8C2A1F;
+  --cw-acct2-bad-bg: #FBEAE7;
+  --cw-acct2-mark: #4F7373;
+  --cw-acct2-jgold: #A6822F;
+  --cw-acct2-g0: #FFFFFF;
+  --cw-acct2-g1: #F4F9F8;
+  --cw-acct2-g2: #EBF3F1;
+  --cw-acct2-tint: #E6F0EE;
+  --cw-acct2-tint2: #EEF4F2;
+  --cw-acct2-key: rgba(36,80,82,.26);
+  --cw-acct2-glow: rgba(200,222,220,.95);
+  --cw-acct2-shadow: 36,80,82;
+  --cw-acct2-metal: linear-gradient(155deg,#3F7079 0%,#245052 48%,#1A3D42 100%);
+  --cw-acct2-metal-hover: linear-gradient(155deg,#376770 0%,#1F484A 48%,#15363A 100%);
+  --cw-acct2-on-metal: #FFFFFF;
+  --cw-acct2-on-metal-shadow: 0 1px 2px rgba(10,30,32,.4);
+  --cw-acct2-acc: linear-gradient(176deg,#5F8585 0%,#4F7373 45%,#2C5557 100%);
+  --cw-acct2-case: lowercase;
+  --cw-acct2-track: .07em;
+}
+body[data-lab-brand="slimming"]:not([data-lab-acct2="off"]) .cw-account-page {
+  --cw-acct2-ink: #25382B;
+  --cw-acct2-display: #3C5A40;
+  --cw-acct2-body: #454B43;
+  --cw-acct2-muted: #5C645A;
+  --cw-acct2-brand: #8EB093;
+  --cw-acct2-deep: #4F7256;
+  --cw-acct2-text: #2C5637;
+  --cw-acct2-hair: #DEE5D7;
+  --cw-acct2-field: #7F907C;
+  --cw-acct2-ok: #024C27;
+  --cw-acct2-ok-bg: #E3EBDD;
+  --cw-acct2-due: #7A5210;
+  --cw-acct2-due-bg: #FBF1DE;
+  --cw-acct2-due-line: #EFDFBE;
+  --cw-acct2-bad: #8C2A1F;
+  --cw-acct2-bad-bg: #FBEAE7;
+  --cw-acct2-mark: #4F7256;
+  --cw-acct2-jgold: #A6822F;
+  --cw-acct2-g0: #FFFFFF;
+  --cw-acct2-g1: #F6F4EF;
+  --cw-acct2-g2: #ECF1E7;
+  --cw-acct2-tint: #E3ECDF;
+  --cw-acct2-tint2: #EEF2E9;
+  --cw-acct2-key: rgba(40,66,46,.26);
+  --cw-acct2-glow: rgba(206,222,200,.95);
+  --cw-acct2-shadow: 40,66,46;
+  --cw-acct2-metal: linear-gradient(135deg,#4F7256 0%,#46684D 52%,#3A5840 100%);
+  --cw-acct2-metal-hover: linear-gradient(135deg,#486A4F 0%,#3F5F46 52%,#324E38 100%);
+  --cw-acct2-on-metal: #FFFFFF;
+  --cw-acct2-on-metal-shadow: 0 1px 2px rgba(14,34,20,.4);
+  --cw-acct2-acc: linear-gradient(176deg,#5E8765 0%,#4F7256 45%,#2F5237 100%);
+  --cw-acct2-case: none;
+  --cw-acct2-track: .02em;
+}
+/* The page ground and the new padding (the wrapper rule each site changes; SITE-CSS.md). */
+body[data-lab-brand]:not([data-lab-acct2="off"]) .cw-account-page {
+  background: radial-gradient(120% 60% at 84% 0%, var(--cw-acct2-g0) 0%, var(--cw-acct2-g1) 46%, var(--cw-acct2-g2) 100%);
+  padding: 110px 0 0;
+}
+@media (max-width: 1023.98px) {
+  body[data-lab-brand="spa"]:not([data-lab-acct2="off"]) .cw-account-page,
+  body[data-lab-brand="aesthetics"]:not([data-lab-acct2="off"]) .cw-account-page { padding-top: 92px; }
+  body[data-lab-brand="slimming"]:not([data-lab-acct2="off"]) .cw-account-page { padding-top: 150px; }
 }

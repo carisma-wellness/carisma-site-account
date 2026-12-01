@@ -138,6 +138,46 @@ const SITE_BRAND = { spa: "Carisma Spa", aesthetics: "Carisma Aesthetics", slimm
 
 function q(o) { return new URLSearchParams(Object.entries(o).filter(([, v]) => v != null)).toString(); }
 
+/**
+ * /parts?brand=…: every part in build/PRIMITIVES.md drawn once, inside the real shell and the brand's real page
+ * (account-elevation WP1). Built only from the kit's own exported helpers, so the sheet IS the contract.
+ */
+const PARTS_SCRIPT = `<script type="module">
+import * as K from "/dist/ui/index.js";
+const st = document.createElement("style"); st.id = "carisma-account-chrome"; st.textContent = K.ACCOUNT_CHROME_CSS; document.head.appendChild(st);
+const I = K.iconSVG;
+const row = (o) => K.rowHTML(o);
+const sheet = [
+  K.heroHTML({ eyebrow: "Parts sheet", title: "Every part, once", subHTML: "4 upcoming · next on <b>Fri 4 Dec</b>",
+    extraHTML: K.pillsHTML([K.pillHTML("<b>Level 3 · Ruby</b>"), K.pillHTML("Member since 2024"), K.pillHTML("CC 0042 1187", { href: "#" }), K.pillHTML("<b>€75.00 to pay</b> · 2 items", { href: "#", due: true })]),
+    sideHTML: K.statsHTML([K.statHTML("Spa balance", "€85.00"), K.statHTML("2 gift cards", "€200.00"), K.statHTML("Sessions left", "13")]) }),
+  K.sectionHTML("Type", '<div class="cw-card"><p class="cw-label">Label · quiet</p><p class="cw-label cw-label--accent">Label · accent</p><h2 class="cw-t2" style="margin-top:10px">Section title</h2><p class="cw-t3">Row title</p><p class="cw-sub">A sub line, fifteen pixels, muted.</p><p class="cw-fine">A fine line with a <a href="#">link</a>.</p>' + K.ruleHTML() + K.bigNumberHTML("€285.00", "in balance and gift cards") + K.bigNumberHTML("€73.90", "already in your account", { col: true }) + '<p style="margin-top:12px"><span class="cw-num cw-num--lg">€73.90</span> <span class="cw-num cw-num--md">€73.90</span> <span class="cw-num cw-num--sm">€73.90</span></p></div>', { count: 7, moreHTML: K.sectionMoreHTML("All bookings (4)", "#") }),
+  K.sectionHTML("Buttons", '<div class="cw-card"><div class="cw-actions"><button class="cw-btn cw-btn--primary">Confirm I’m coming</button><button class="cw-btn cw-btn--secondary">Cancel</button><a class="cw-btn cw-btn--primary cw-btn--lg" href="#">Book now</a><a class="cw-btn cw-btn--lg" href="#">Copy message</a><button class="cw-btn cw-btn--primary cw-btn--sm">Pay €40.00</button><button class="cw-btn cw-btn--quiet">Reschedule</button><button class="cw-btn cw-btn--danger">Cancel booking</button>' + K.tlinkHTML("View booking", "#") + '<a class="cw-link" href="#">Terms</a><button class="cw-btn cw-btn--primary is-busy" aria-disabled="true">Paying…</button></div><div class="cw-actions" style="margin-top:16px"><button class="cw-btn cw-btn--primary cw-btn--wide">Wide</button></div></div>'),
+  K.sectionHTML("Chips", '<div class="cw-card"><div class="cw-actions">' + ["accent", "ok", "due", "bad", "quiet", "next", "current"].map((t) => K.chipHTML(t === "accent" ? "Booked" : t === "ok" ? "Paid in full" : t === "due" ? "Payment due" : t === "bad" ? "Cancelled" : t === "quiet" ? "Completed" : t === "next" ? "Next" : "You are here", t)).join("") + "</div></div>"),
+  K.sectionHTML("Needs you", K.needCardHTML([
+    row({ leadHTML: K.iconTileHTML("pay", { due: true }), titleHTML: "€40.00 to pay", subHTML: "Lipocavitation · Wed 9 Dec, <span class=\\"cw-nw\\">14:30 – 15:15</span>", actionsHTML: '<button class="cw-btn">Pay €40.00</button>' }),
+    row({ leadHTML: K.iconTileHTML("pay", { due: true }), titleHTML: "Missed-visit fee · €35.00", subHTML: "Hammam Ritual · Sun 1 Nov", actionsHTML: '<button class="cw-btn">Pay €35.00</button>' }),
+  ])),
+  K.sectionHTML("Ledger rows", K.rowsHTML([
+    row({ leadHTML: K.dateTileHTML({ wk: "Sun", day: "6", mon: "Dec" }), label: "Carisma Aesthetics", titleHTML: '<a href="#">Free Skin Consultation</a>', subHTML: "15:30 – 16:00 · InterContinental Malta", actionsHTML: K.chipHTML("Booked", "ok") + '<button class="cw-btn cw-btn--quiet">Reschedule</button><button class="cw-btn cw-btn--quiet">Cancel</button>' }),
+    row({ leadHTML: K.dateTileHTML({ wk: "Sat", day: "21", mon: "Nov" }, { past: true }), titleHTML: "Hydrafacial", subHTML: "Visit · 21 Nov 2026", actionsHTML: K.amountHTML("€95.00") + '<a class="cw-btn cw-btn--quiet" href="#">Receipt</a>', keep: true }),
+    row({ leadHTML: K.avatarHTML("N"), titleHTML: "Nina N.", subHTML: "Carisma Spa", actionsHTML: K.chipHTML("Joined, not booked", "quiet") + '<a class="cw-btn" href="#">' + I("wa", 16) + 'Remind</a>' }),
+    row({ leadHTML: K.iconTileHTML("spark"), titleHTML: "Birthday credit", subHTML: "27 Nov 2026", actionsHTML: K.chipHTML("Received", "ok") + K.amountHTML("+€20.00", "400 points", true) }),
+    row({ leadHTML: K.iconTileHTML("friends"), titleHTML: "Give €20. Get up to €100.", subHTML: "Share your link with a friend.", actionsHTML: '<span class="cw-tlink">Refer a friend' + I("arrow", 15) + "</span>", href: "#" }),
+  ])),
+  K.sectionHTML("Cards, lines, note, progress", '<div class="cw-two"><div class="cw-card cw-card--tint"><p class="cw-label cw-label--accent">Tinted card · the bead path</p><div class="cw-track" style="margin-top:14px"><span class="cw-node"></span>' + K.pathHTML(64, "64% of the way to Level 4") + '<span class="cw-node cw-node--open"></span></div><div class="cw-track__legend"><span><b>€640 of €1,000 paid this year</b></span><span>Level 4 · Diamond</span></div><p style="margin-top:18px">' + K.beadsHTML(9, 12) + "</p>" + K.beadsHTML(30, 40) + K.miniBarHTML(57) + '<p style="margin-top:14px"><span class="cw-node"></span> <span class="cw-node cw-node--current"></span> <span class="cw-node cw-node--open"></span></p></div><div class="cw-card"><p class="cw-label cw-label--accent">Glass card · lines</p>' + K.lineHTML("wallet", '<span class="cw-t3">Spa balance</span>', K.amountHTML("€85.00")) + K.lineHTML("gift", '<span class="cw-t3">2 gift cards</span>', K.amountHTML("€200.00")) + K.lineHTML("spark", '<span class="cw-t3">2 packages</span>', K.amountHTML("13 sessions left")) + K.noteHTML("Soonest to use: €50.00 gift card, valid until 31 Mar 2027.") + "</div></div>"),
+  K.sectionHTML("Keepsake, avatar, icon tiles", '<div class="cw-half"><div class="cw-keepsake cw-keepsake--card"><div style="display:flex;justify-content:space-between"><span class="cw-label cw-label--accent">Gift card</span><span class="cw-sub">From Sarah</span></div><div><span class="cw-num cw-num--lg">€50.00</span><p class="cw-sub">of €100.00 · valid until 31 Mar 2027</p></div>' + K.miniBarHTML(50) + '</div><div class="cw-card"><div class="cw-actions">' + K.avatarHTML("S") + K.iconTileHTML("doc") + K.iconTileHTML("pay", { due: true }) + K.iconTileHTML("gift", { round: true }) + K.dateTileHTML({ wk: "Fri", day: "4", mon: "Dec" }, { large: true }) + K.dateTileHTML(null) + '</div><div class="cw-actions" style="margin-top:14px">' + K.ICON_NAMES.map((n) => '<span title="' + n + '">' + I(n, 20) + "</span>").join("") + '</div><div class="cw-seg" role="tablist" style="margin-top:18px"><button role="tab" aria-selected="false">Spa</button><button role="tab" aria-selected="true">Aesthetics</button><button role="tab" aria-selected="false">Slimming</button></div></div></div>'),
+  K.sectionHTML("Definition grid", '<div class="cw-card">' + K.dlHTML([{ label: "Where", valueHTML: "Hugo’s Hotel", moreHTML: '<p class="cw-sub">St George’s Bay</p>' }, { label: "With", valueHTML: "Maria Borg" }, { label: "Duration", valueHTML: "60 min" }, { label: "Payment", valueHTML: "€160.00", moreHTML: K.chipHTML("Paid in full", "ok") }], 4) + "</div>"),
+  K.sectionHTML("States", '<div class="cw-half"><div class="cw-error" role="alert"><p class="cw-error__title">We couldn’t load your bookings just now.</p><p class="cw-error__text">Your bookings are safe — this is on our side.</p><div class="cw-actions"><button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" data-cw-retry>Try again</button></div></div><section class="cw-empty"><span class="cw-empty__icon">' + I("cal", 26) + '</span><h2 class="cw-t2">Your next visit starts here.</h2><p class="cw-empty__text">This is where your visits, gift cards and membership will live.</p><a class="cw-btn cw-btn--primary" href="#">Book a spa day</a></section></div><div class="cw-rows" style="margin-top:18px"><span class="cw-skel cw-skel--card" style="height:104px"></span><span class="cw-skel cw-skel--line" style="width:40%"></span></div><div class="cw-status" style="position:static;transform:none;width:auto;margin-top:18px"><p class="cw-toast"><span class="cw-toast__text">Booking moved to Fri 4 Dec, 09:00.</span><button type="button" class="cw-toast__action">Update your calendar</button></p></div>'),
+].join("");
+const mount = document.getElementById("carisma-account-portal");
+mount.innerHTML = K.portalShellHTML({ view: "home", title: "Parts", emailMasked: "m***@gmail.com", memberName: "Mert", body: sheet, siteBrand: "Carisma Spa", referRail: true, circleRail: true });
+const due = mount.querySelector("[data-cw-rail-due]"); if (due) { due.textContent = K.railDueText(2); due.removeAttribute("hidden"); }
+const rail = mount.querySelector('[data-cw-circle-slot="rail"]'); if (rail) { rail.innerHTML = K.railCircleHTML({ key: "ruby", label: "Level 3 · Ruby" }, (g, k) => "/b/" + document.body.dataset.labBrand + "/circle/jewel/v1/" + g + "-" + k + ".webp"); rail.removeAttribute("hidden"); }
+mount.querySelectorAll("[data-cw-circle-rail]").forEach((a) => a.removeAttribute("hidden"));
+K.markTabScroll(mount);
+</script>`;
+
 function gallery() {
   const rows = Object.keys(BRANDS).map((b) =>
     `<h2>${b}</h2><ul>` + VIEWS.map(([view, label, extra]) => `<li><a href="/p?${q({ brand: b, view, ...extra })}">${label}</a></li>`).join("") + "</ul>").join("");
@@ -153,7 +193,11 @@ async function page(params) {
   const path = view === "booking" && id ? `/account/bookings/${id}` : view === "home" ? "/account" : `/account/${view}`;
   const links = s.css.map((h) => `<link rel="stylesheet" href="/b/${brand}${h.startsWith("/") ? h : new URL(h).pathname}">`).join("\n");
   const preloads = s.fonts.map((h) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/b/${brand}${h.startsWith("/") ? h : new URL(h).pathname}">`).join("\n");
-  const labTokens = params.get("tokens") === "lab" ? '<link rel="stylesheet" href="/lab/brand-tokens.css">' : "";
+  // account-elevation WP1: the sheet is always loaded. Its OLD --cw-account-* stand-in applies only with ?tokens=lab;
+  // its NEW --cw-acct2-* blocks + page ground apply unless ?acct2=off (the kit's fallbacks alone, as on a site
+  // that has not pasted its block yet).
+  const labTokens = '<link rel="stylesheet" href="/lab/brand-tokens.css">';
+  const labAttrs = (params.get("tokens") === "lab" ? ' data-lab-tokens="lab"' : "") + (params.get("acct2") === "off" ? ' data-lab-acct2="off"' : "");
   const referral = (status && status.earning && status.earning.referral) || null;
   const ladder = referral && Array.isArray(referral.ladder) ? referral.ladder.map((x) => ({ friend: x.friend, cents: x.cents })) : null;
   return `<!doctype html>
@@ -164,11 +208,11 @@ ${preloads}
 ${links}
 ${labTokens}
 </head>
-<body class="${s.bodyClass}" data-lab-brand="${brand}" data-lab-world="${world}">
+<body class="${s.bodyClass}" data-lab-brand="${brand}" data-lab-world="${world}"${labAttrs}>
 ${s.header}
 ${s.main}
 ${params.get("footer") === "0" ? "" : s.footer}
-<script type="module">
+${params.get("parts") === "1" ? PARTS_SCRIPT : `<script type="module">
 import { mountAccountPortal, hydrateAll } from "/dist/ui/index.js";
 import { fixtureFetch } from "/lab/fixtures.js";
 document.cookie = "cw-signed-in=1; path=/";
@@ -222,7 +266,7 @@ mountAccountPortal(document, opts);
 if (${JSON.stringify(params.get("open") || "")} === "reschedule") {
   setTimeout(() => document.querySelector('[data-cw-action="reschedule"]')?.click(), 400);
 }
-</script></body></html>`;
+</script>`}</body></html>`;
 }
 
 const TYPES = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".map": "application/json", ".json": "application/json" };
@@ -232,6 +276,13 @@ http.createServer(async (req, res) => {
     const u = new URL(req.url, `http://localhost:${PORT}`);
     if (u.pathname === "/") { res.writeHead(200, { "content-type": "text/html" }); return res.end(gallery()); }
     if (u.pathname === "/p") { res.writeHead(200, { "content-type": "text/html" }); return res.end(await page(u.searchParams)); }
+    if (u.pathname === "/parts") {
+      const q = new URLSearchParams(u.searchParams);
+      q.set("parts", "1");
+      q.set("view", "home");
+      res.writeHead(200, { "content-type": "text/html" });
+      return res.end(await page(q));
+    }
     const bm = /^\/b\/([a-z-]+)(\/.*)$/.exec(u.pathname);
     if (bm && BRANDS[bm[1]]) return proxy(res, BRANDS[bm[1]] + bm[2] + u.search);
     if (u.pathname.startsWith("/_next/") || u.pathname.startsWith("/fonts/") || u.pathname.startsWith("/assets/") || u.pathname.startsWith("/images/")) {
