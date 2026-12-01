@@ -635,7 +635,7 @@ export function bookingViewParts(m: BookingDetailModel, o: BookingRenderOptions 
       title,
       lede: backLink(),
       body:
-        heroHTML({ variant: "slim", title, extraHTML: `<div class="cw-bk-crumbs">${backLink()}</div>` }) +
+        heroHTML({ variant: "slim", title, titleHTML: escapeHtml(title), extraHTML: `<div class="cw-bk-crumbs">${backLink()}</div>` }) +
         `<section class="cw-empty cw-empty--quiet cw-rise">` +
         `<p class="cw-empty__text">It may have been cancelled, or it belongs to a different account.</p>` +
         `<a class="cw-btn cw-btn--secondary" href="/account/bookings">See all your bookings</a></section>`,

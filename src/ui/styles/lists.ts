@@ -42,7 +42,6 @@ export const PORTAL_LISTS_CSS = `
 
 /* ── Overview: the hero band holds the greeting and, beside it, the next visit ── */
 .carisma-portal[data-cw-portal="home"] .cw-hero { grid-template-columns: minmax(0, 1fr) min(404px, 48%); }
-.carisma-portal[data-cw-portal="home"] .cw-hero .cw-title .cw-acc { white-space: nowrap; }
 .carisma-portal .cw-hero__text > .cw-circle-slot:not([hidden]) + .cw-pills { margin-top: 12px; }
 
 .carisma-portal .cw-next {

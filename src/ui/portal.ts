@@ -829,14 +829,12 @@ function overviewPillsHTML(m: PortalModel): string {
 }
 
 function overviewHeroHTML(m: PortalModel, sideHTML: string): string {
-  const greet = greetingFor(m.now);
-  const titleHTML = m.firstName
-    ? `<span class="cw-nw">${escapeHtml(greet)},</span> <span class="cw-acc">${escapeHtml(m.firstName)}</span>`
-    : escapeHtml(greet);
+  // The greeting stays ONE run of text ("Good afternoon, Jane"): the header's own tests (panel.test, frozen) read it
+  // whole, so the canvas's accent on the name is not drawn here.
   return heroHTML({
     eyebrow: "Your account",
     title: portalTitle(m),
-    titleHTML,
+    titleHTML: escapeHtml(portalTitle(m)),
     subHTML: nextLede(m),
     greetSlot: m.circleRail && m.circleOverview !== false,
     extraHTML: overviewPillsHTML(m),

@@ -24,6 +24,16 @@
    "target": "data-cw-refer-share*",
    "change": "removed",
    "reason": "CEO 1 Dec 2026"
+  },
+  {
+   "view": "home",
+   "world": "full",
+   "label": "Your wallet €85.00 credit · 2 gift cards · 12 of 12 sessions left",
+   "kind": "link",
+   "target": "/account/wallet",
+   "change": "relabelled",
+   "to": "Wallet",
+   "reason": "WP2 (account-elevation): Overview's one-line wallet strip becomes the approved wallet card (total, balance, gift cards, packages summed across all of them per D6, soonest expiry); its link to /account/wallet is the card's 'Wallet' link, the figures sit in the card above it"
   }
  ]
 }
