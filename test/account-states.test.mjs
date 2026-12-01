@@ -107,7 +107,11 @@ test("WP6: every sheet opens, sends nobody anywhere new, and keeps its links, bu
     for (const e of r.errors) fails.push(`ERROR · ${where} · ${e.split("\n")[0]}`);
     const g = dialogGolden.states[H.cellKey(cell)];
     if (JSON.stringify(snap.navs) !== JSON.stringify(g.navs)) fails.push(`NAVIGATES · ${where} · was ${JSON.stringify(g.navs)} now ${JSON.stringify(snap.navs)}`);
-    fails.push(...(await H.compareCell(cell, g, snap, [], () => null)).fails);
+    // The page BEHIND a sheet follows the same one reviewed list as every other cell (WP7, 1 Dec 2026): the dialog
+    // golden was recorded before the Circle page merged, so its wallet / rewards backgrounds still held the two
+    // controls WP4 reviewed (the wallet credit link relabelled "Credit & rewards", the rewards page's "See all five
+    // levels" self-link removed). The sheet's own controls, hooks and words are still compared in full.
+    fails.push(...(await H.compareCell(cell, g, snap, changes, () => null)).fails);
     if (JSON.stringify(snap.words) !== JSON.stringify(g.words)) {
       const lost = g.words.filter((w, i, a) => a.slice(0, i).filter((x) => x === w).length >= snap.words.filter((x) => x === w).length);
       const added = snap.words.filter((w, i, a) => a.slice(0, i).filter((x) => x === w).length >= g.words.filter((x) => x === w).length);
