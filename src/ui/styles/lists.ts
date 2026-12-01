@@ -10,43 +10,7 @@
 export const PORTAL_LISTS_CSS = `
 .carisma-portal .cw-list { display: grid; gap: 12px; }
 
-/* ── Date tile ───────────────────────────────────────────────────────── */
-.carisma-portal .cw-date {
-  width: 56px;
-  height: 64px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border-radius: var(--cw-account-radius-control);
-  background: var(--cw-account-accent-soft);
-  color: var(--cw-account-accent-text);
-  text-align: center;
-  flex: none;
-}
-.carisma-portal .cw-date__wk,
-.carisma-portal .cw-date__mon {
-  font-family: var(--cw-account-label-font);
-  font-size: 9.5px;
-  line-height: 1;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-.carisma-portal .cw-date__day {
-  font-family: var(--cw-account-display-font);
-  font-weight: var(--cw-account-display-weight);
-  font-size: 26px;
-  line-height: 1;
-  color: var(--cw-account-display-ink);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.carisma-portal .cw-date--lg { width: 72px; height: 84px; gap: 5px; }
-.carisma-portal .cw-date--lg .cw-date__day { font-size: 34px; }
-.carisma-portal .cw-date--lg :is(.cw-date__wk, .cw-date__mon) { font-size: 10.5px; }
-.carisma-portal .cw-date--past { background: var(--cw-account-surface-2); color: var(--cw-account-muted); }
-.carisma-portal .cw-date--past .cw-date__day { color: var(--cw-account-muted); }
+/* The date tile (.cw-date*) is a shared part now: styles/base.ts (account-elevation WP1). */
 
 /* ── Booking card ────────────────────────────────────────────────────── */
 .carisma-portal .cw-appt {

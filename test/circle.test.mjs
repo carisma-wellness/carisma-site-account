@@ -216,7 +216,9 @@ test("the portal: not opted in draws nothing Circle; opted in draws only HIDDEN,
   const off = accountPortalHTML(buildPortalModel(session, "home", { siteBrand: "Carisma Spa" }));
   assert.doesNotMatch(off, /data-cw-circle|Credit &amp; rewards|\/account\/rewards/);
   const on = accountPortalHTML(buildPortalModel(session, "home", { siteBrand: "Carisma Spa", circleRail: true }));
-  assert.match(on, /<a class="cw-nav__link" href="\/account\/rewards" data-cw-circle-rail hidden>Credit &amp; rewards<\/a>/);
+  // account-elevation WP1: the rail row carries its icon and its words in a span; still drawn hidden, still empty of data.
+  assert.match(on, /<a class="cw-nav__link" href="\/account\/rewards" data-cw-circle-rail hidden><svg class="cw-icon"[^>]*>[\s\S]*?<\/svg><span class="cw-nav__text">Credit &amp; rewards<\/span><\/a>/);
+  assert.match(on, /<div class="cw-member__circle" data-cw-circle-slot="rail" hidden><\/div>/);
   assert.match(on, /<div class="cw-circle-slot" data-cw-circle-slot="home" hidden><\/div>/);
   // Medical never, opted in or not.
   assert.equal(circleAllowedOn("Carisma Medical"), false);

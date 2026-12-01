@@ -85,7 +85,8 @@ import {
   type PortalView,
 } from "./portal.js";
 import { bodyFor, bookingIdFromPath, ledeFor, requestsFor, subjectFor, titleFor } from "./portalData.js";
-import { bookableTreatments, buildWalletModel, packageActions, venuesFor, type PackageView } from "./records.js";
+import { bookableTreatments, buildStatementModel, buildWalletModel, packageActions, venuesFor, type PackageView } from "./records.js";
+import { railCircleHTML } from "./shell.js";
 import { unwrapEnvelope } from "./appointments.js";
 import { escapeHtml } from "./html.js";
 import { ACCOUNT_BOOKINGS_HREF } from "./panel.js";
@@ -1180,6 +1181,73 @@ function revealCurrentTab(mount: MinimalElement): void {
   navEl.scrollLeft = Math.max(0, (navEl.scrollLeft ?? 0) + delta);
 }
 
+/* ── D5 (account-elevation, 1 Dec 2026): the rail's "{n} to pay" on Payments ───────────────────────────────── */
+
+/** Where the count is cached for the tab (the kit's session storage), and for how long. */
+export const RAIL_DUE_CACHE_KEY = "cw-rail-due";
+export const RAIL_DUE_TTL_MS = 60_000;
+const RAIL_DUE_URL = "/api/auth/proxy/client/account/statement";
+
+/** How many lines the member has to pay, exactly as the Payments page counts them ("To pay", n): 0 when nothing is owed. */
+export function railDueCount(body: unknown): number {
+  const m = buildStatementModel(body);
+  return m.due.length > 0 && m.totalDue > 0 ? m.due.length : 0;
+}
+
+/** The badge's words. */
+export function railDueText(n: number): string {
+  return `${n} to pay`;
+}
+
+/**
+ * The count for the rail badge: from the tab's cache when it is under 60 s old and was written for this member
+ * (`who`, the masked email), else ONE read of the statement the Payments page already uses. Never retried; a failed
+ * read (or a body we cannot read) answers null and writes nothing, so the badge simply stays away.
+ */
+export function readRailDue(o: {
+  fetchImpl: FetchLike;
+  storage?: StorageLike | null;
+  who: string;
+  now?: () => number;
+}): Promise<number | null> {
+  const now = o.now ?? Date.now;
+  try {
+    const raw = o.storage?.getItem(RAIL_DUE_CACHE_KEY);
+    if (raw) {
+      const c = JSON.parse(raw) as { n?: unknown; at?: unknown; who?: unknown };
+      const age = now() - Number(c.at);
+      if (c.who === o.who && Number.isInteger(c.n) && Number(c.n) >= 0 && age >= 0 && age < RAIL_DUE_TTL_MS) {
+        return Promise.resolve(Number(c.n));
+      }
+    }
+  } catch {
+    /* unreadable cache: read once */
+  }
+  return o
+    .fetchImpl(RAIL_DUE_URL, { credentials: "same-origin" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then(
+      (body) => {
+        const n = railDueCount(body);
+        try {
+          o.storage?.setItem(RAIL_DUE_CACHE_KEY, JSON.stringify({ n, at: now(), who: o.who }));
+        } catch {
+          /* private mode: the next page reads again */
+        }
+        return n;
+      },
+      () => null,
+    );
+}
+
+/** Write the badge into a painted shell: the words when n > 0, otherwise left empty and hidden. */
+export function fillRailDue(mount: MinimalElement, n: number | null): void {
+  const el = qs(mount, "[data-cw-rail-due]");
+  if (!el || !n || n <= 0) return;
+  el.innerHTML = escapeHtml(railDueText(n));
+  el.removeAttribute?.("hidden");
+}
+
 /**
  * QC-CEO-1126 UX-15: the phone's tab row says it scrolls. The rail carries `data-cw-more-start` /
  * `data-cw-more-end` while there are tabs off either edge; the styles fade that edge and show a
@@ -1505,6 +1573,12 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
         greet.removeAttribute?.("hidden");
       }
     }
+    // account-elevation: her still jewel and level in the rail's member block (same read, same gate as the greet line).
+    const rail = listingOk && liveModel ? qs(mount, '[data-cw-circle-slot="rail"]') : null;
+    if (rail && liveModel && !rail.innerHTML) {
+      rail.innerHTML = railCircleHTML(liveModel.level, opts.circlePoster ?? null);
+      rail.removeAttribute?.("hidden");
+    }
     if (home && !home.innerHTML) {
       // A member who left sees the date and Rejoin, never a figure; a minor sees one line.
       home.innerHTML =
@@ -1634,12 +1708,23 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
   const pointsLineFor = (read: PointsRead, id: string): PointsCancelLine | null =>
     read === "failed" ? { ...POINTS_CANCEL_NOT_READ, lines: [] } : pointsCancelLine(read, id, Date.now());
 
+  /** D5: one cached statement read per mount for the rail badge (not on Payments itself, which reads it anyway). */
+  let railDueOnce: Promise<number | null> | null = null;
+  const fillRailDueHere = () => {
+    const who = identity.emailMasked || identity.memberName;
+    if (!fetchImpl || view === "payments" || !who) return;
+    railDueOnce ??= readRailDue({ fetchImpl, storage: opts.storage, who });
+    void railDueOnce.then((n) => {
+      if (current()) fillRailDue(mount, n);
+    });
+  };
   const paint = (html: string) => {
     disposeCircleJewels(mount);
     mount.innerHTML = html;
     revealCurrentTab(mount);
     markTabScroll(mount);
     fillCircle();
+    fillRailDueHere();
     markMixed();
     // The Credit & rewards page draws its own jewels (Hero, track, ladder) and its Instagram rows.
     if (view === "rewards" && circleNow && circleNow.kind === "live") {

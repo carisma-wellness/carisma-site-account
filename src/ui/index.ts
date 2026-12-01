@@ -439,7 +439,16 @@ export {
   circlePlacesOf,
   // QC-CEO-1126 UX-15: the phone tab row's scroll cue.
   markTabScroll,
+  RAIL_DUE_CACHE_KEY,
+  RAIL_DUE_TTL_MS,
+  railDueCount,
+  railDueText,
+  readRailDue,
+  fillRailDue,
 } from "./browser.js";
+/* account-elevation WP1: the shell's Circle slot filler and the parts every page is built from (build/PRIMITIVES.md). */
+export { railCircleHTML } from "./shell.js";
+export * from "./parts.js";
 export type { HydrateOptions, FetchLike, StorageLike } from "./browser.js";
 
 export {
