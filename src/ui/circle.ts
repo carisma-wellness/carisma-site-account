@@ -572,7 +572,7 @@ export function circleActivityRowsHTML(items: CircleActivityItem[]): string {
       const meta = [maltaDayLong(it.day || it.at), it.brand].filter(Boolean).join(" · ");
       const word = STATUS_WORD[it.status] || "";
       return (
-        `<li class="cw-row cw-row--keep cw-circle-act__row" data-cw-act="${escapeHtml(it.id)}">` +
+        `<li class="cw-row cw-circle-act__row" data-cw-act="${escapeHtml(it.id)}">` +
         `<div class="cw-row__body"><span class="cw-row__title cw-t3 cw-circle-act__label" ${M}>${escapeHtml(it.label)}</span>` +
         `<span class="cw-row__sub cw-circle-act__meta" ${M}>${escapeHtml(meta)}</span></div>` +
         `<div class="cw-row__actions">` +
@@ -699,6 +699,16 @@ function balanceLines(m: CircleModel, now: number): { reading: string; under: { 
     ? `${creditText(m.awaitingEmail.cents)} · ${pointsText(m.awaitingEmail.points)} waiting for an email on your account`
     : "";
   return { reading: readingText(m, memberRate(m)), under: underBalanceText(m, now), facts: [ends, paused, pending, awaiting].filter(Boolean) };
+}
+
+/**
+ * The reading beside the big number on two lines, as the canvas draws it ("already in your account" over "1,478
+ * points"): the words and the dot stay in the text (read aloud, copied, tested); only the dot is set as a line break.
+ */
+function readingTwoLinesHTML(reading: string): string {
+  const at = reading.indexOf(" · ");
+  if (at < 0) return escapeHtml(reading);
+  return `${escapeHtml(reading.slice(0, at))}<span class="cw-cc-dot"> · </span>${escapeHtml(reading.slice(at + 3))}`;
 }
 
 /** A fact pill whose leading euro figure is bold ("<b>€20.00</b> of it until Mon 21 Dec"). */
@@ -855,7 +865,7 @@ export function circleRewardsHeroHTML(m: CircleModel, x: CircleExtras = {}): str
   const fig =
     `<div class="cw-cc-herofig" data-cw-circle="hero">` +
     `<div class="cw-big cw-cc-big" ${M}><span class="cw-num cw-num--xl cw-cc-bal">${escapeHtml(creditText(m.creditCents))}</span>` +
-    (reading ? `<span class="cw-sub cw-cc-read">${escapeHtml(reading)}</span>` : "") +
+    (reading ? `<span class="cw-sub cw-cc-read">${readingTwoLinesHTML(reading)}</span>` : "") +
     `</div>` +
     (pills.length ? `<div class="cw-pills cw-cc-facts">${pills.join("")}</div>` : "") +
     accountHoldHTML(m) +

@@ -39,7 +39,8 @@ export const PORTAL_CIRCLE_CSS = `
 .carisma-portal .cw-cc-top { display: grid; min-width: 0; }
 .carisma-portal .cw-cc-herofig { margin-top: 4px; }
 .carisma-portal .cw-cc-big { align-items: flex-end; flex-wrap: wrap; gap: 6px 18px; }
-.carisma-portal .cw-cc-big > .cw-cc-read { max-width: 26ch; padding-bottom: 10px; font-size: 15px; line-height: 1.5; }
+.carisma-portal .cw-cc-big > .cw-cc-read { padding-bottom: 10px; font-size: 15px; line-height: 1.5; }
+.carisma-portal .cw-cc-big .cw-cc-dot { display: block; width: 0; height: 0; overflow: hidden; }
 .carisma-portal .cw-cc-facts { margin-top: 18px; }
 .carisma-portal .cw-cc-fact { white-space: normal; line-height: 1.35; padding-top: 7px; padding-bottom: 7px; }
 .carisma-portal .cw-cc-fact--ending { background: ${A("due-bg")}; box-shadow: inset 0 0 0 1px ${A("due-line")}; color: ${A("due")}; }
@@ -74,6 +75,7 @@ export const PORTAL_CIRCLE_CSS = `
 .carisma-portal .cw-cc-cols > .cw-cc-col { margin-top: 0; align-content: start; }
 .carisma-portal .cw-cc-col--own:only-child { grid-column: 1 / -1; }
 .carisma-portal .cw-cc-perk .cw-link { margin-left: 0.4em; white-space: nowrap; }
+.carisma-portal .cw-cc-col .cc-gives__until { display: block; width: 100%; margin-top: 2px; font-family: var(--cw-account-body-font); font-size: 14px; line-height: 1.45; font-weight: 400; letter-spacing: 0; text-transform: none; color: ${A("muted")}; }
 .carisma-portal .cw-cc-soon { display: block; margin-top: 4px; font-size: 14px; line-height: 1.45; color: ${A("muted")}; }
 .carisma-portal .cw-cc-journey__foot { margin-top: 26px; padding-top: 18px; box-shadow: ${HAIR}; }
 
@@ -100,9 +102,10 @@ export const PORTAL_CIRCLE_CSS = `
 .carisma-portal .cw-cc-buy__brand { font-family: ${LABEL}; font-size: 12px; line-height: 1.4; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: ${A("text")}; }
 .carisma-portal .cw-cc-buy__fig .cw-cc-buy__tag { position: absolute; left: 14px; top: 14px; }
 .carisma-portal .cw-cc-buy__fig .cw-cc-buy__tag:not(.cw-chip--ok) { background: ${MIX("g0", 92)}; }
-.carisma-portal .cw-cc-buy__body { display: grid; gap: 4px; padding: 18px 20px 20px; }
+.carisma-portal .cw-cc-buy__body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 18px 20px 20px; }
 .carisma-portal .cw-cc-buy__mins { font-size: 15px; line-height: 1.45; color: ${A("body")}; }
-.carisma-portal .cw-cc-buy__body > .cw-mini { display: block; margin-top: 14px; }
+.carisma-portal .cw-cc-buy__body > .cw-mini { display: block; flex: none; margin-top: auto; }
+.carisma-portal .cw-cc-buy__body > :nth-last-child(3) { margin-bottom: 14px; }
 .carisma-portal .cw-cc-buy__line { margin-top: 10px; font-size: 15px; line-height: 1.45; color: ${A("ink")}; }
 
 /* ── More ways to earn: one card of rows ─────────────────────────────── */
@@ -157,7 +160,7 @@ export const PORTAL_CIRCLE_CSS = `
 .carisma-portal .cw-circle-prefs__card { display: grid; margin-top: 6px; }
 .carisma-portal .cw-circle-prefs__row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 14px; padding: 14px 0; }
 .carisma-portal .cw-circle-prefs__row ~ .cw-circle-prefs__row { box-shadow: ${HAIR}; }
-.carisma-portal .cw-circle-prefs__box { width: 22px; height: 22px; margin: 1px 0 0; accent-color: ${A("brand")}; cursor: pointer; }
+.carisma-portal .cw-circle-prefs__box { width: 22px; height: 22px; margin: 1px 0 0; accent-color: ${A("text")}; cursor: pointer; }
 .carisma-portal .cw-circle-prefs__box:focus-visible { outline: 2px solid ${A("brand")}; outline-offset: 2px; }
 .carisma-portal .cw-circle-prefs__box[disabled] { cursor: progress; opacity: 0.6; }
 .carisma-portal .cw-circle-prefs__label { font-size: 15.5px; line-height: 1.5; color: ${A("ink")}; cursor: pointer; }
@@ -206,7 +209,8 @@ export const PORTAL_CIRCLE_CSS = `
 /* ── Phone (≤ 760): the journey runs down the page, the cards stand alone ── */
 @media (max-width: 760px) {
   .carisma-portal .cw-cc-jewel--hero { padding: 0; }
-  .carisma-portal .cw-cc-big > .cw-cc-read { max-width: none; padding-bottom: 0; }
+  .carisma-portal .cw-cc-big { align-items: flex-start; }
+  .carisma-portal .cw-cc-big > .cw-cc-read { padding-bottom: 0; }
   .carisma-portal .cw-cc-heroacts > .cw-tlink { width: 100%; }
   .carisma-portal .cw-cc-journey__next { font-size: 18px; }
   .carisma-portal .cw-cc-journey__track { margin-top: 20px; }

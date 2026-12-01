@@ -85,7 +85,7 @@ test("Credit & rewards hero: its own h1, the jewel first, the balance, the kit's
   const view = circleViewHTML({ me: m, activity: null, rewards: readCircleRewards(REWARDS), now: NOV15, poster: POSTER });
   assert.match(view, /<section class="cw-hero cw-hero--jewel" data-cw-hero><div class="cw-hero__side"><span class="cw-cc-jewel cw-cc-jewel--hero"><span class="cc-jw" data-cw-jewel data-gem="ruby"[^>]*data-k="full"/);
   assert.match(view, /<p class="cw-label cw-label--accent">Carisma Circle · Level 3 · Ruby<\/p><h1 class="cw-title" tabindex="-1"[^>]*>Credit &amp; <span class="cw-acc">rewards<\/span><\/h1>/);
-  assert.match(view, /<span class="cw-num cw-num--xl cw-cc-bal">€72\.40<\/span><span class="cw-sub cw-cc-read">already in your account · 1,448 points<\/span>/);
+  assert.match(view, /<span class="cw-num cw-num--xl cw-cc-bal">€72\.40<\/span><span class="cw-sub cw-cc-read">already in your account<span class="cw-cc-dot"> · <\/span>1,448 points<\/span>/, "the kit's reading, its dot set as the line break");
   assert.match(view, /<span class="cw-pill cw-cc-fact"[^>]*><b>€20\.00<\/b> of it until Mon 7 Dec<\/span>/);
   assert.match(view, /<b>€6\.00<\/b> · 120 points on the way when you pay<\/span>/);
   assert.match(view, /<a class="cw-btn cw-btn--primary cw-btn--lg" href="\/account\/rewards#rewards">See my Carisma credit<\/a><a class="cw-tlink" href="\/account\/wallet">Gift cards and packages are in your Wallet/);
