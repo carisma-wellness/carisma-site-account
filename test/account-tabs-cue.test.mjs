@@ -42,3 +42,12 @@ test("the styles fade the marked edge and draw a chevron there", () => {
   }
   assert.equal(typeof ACCOUNT_CHROME_CSS, "string");
 });
+
+test("gate C: when the Circle tab appears in the row, the current tab is brought back into view and the cue refreshed", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../dist/ui/browser.js", import.meta.url), "utf8");
+  // The reveal of [data-cw-circle-rail] is followed at once by revealCurrentTab + markTabScroll (the row just grew).
+  assert.match(js, /\[data-cw-circle-rail\]"\)\.forEach\(\(a\) => a\.removeAttribute\?\.\("hidden"\)\);[\s\S]{0,400}?revealCurrentTab\(mount\);\s*markTabScroll\(mount\);/);
+  // Negative control: the first paint still reveals once on its own (before any Circle read).
+  assert.match(js, /mount\.innerHTML = html;\s*revealCurrentTab\(mount\);/);
+});
