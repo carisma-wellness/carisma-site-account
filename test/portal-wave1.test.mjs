@@ -143,19 +143,25 @@ test("the reason line is escaped before phones are linked", () => {
 });
 
 test("every personal string on a card is masked, and the treatment links to its page", () => {
+  // account-elevation: the card is the parts' ledger row; the treatment (its link) and the time · place line are masked.
   const html = apptCardHTML(buildApptCard(row("m", 30), "upcoming"));
-  assert.match(html, /<h3 class="cw-appt__title" data-clarity-mask="True">/);
-  assert.match(html, /<p class="cw-appt__meta" data-clarity-mask="True">/);
-  assert.match(html, /href="\/account\/bookings\/m"/);
+  assert.match(html, /<a class="cw-appt__link" href="\/account\/bookings\/m" data-clarity-mask="True">Treatment m</);
+  assert.match(html, /<span class="cw-appt__meta" data-clarity-mask="True">/);
+  assert.match(html, /^<div class="cw-row cw-appt[^"]*" role="listitem" data-cw-card="m">/);
 });
 
-test("the brand label appears only when the booking is another brand's", () => {
+test("every row names its brand (D7), the site's own included; the booking page's flag is unchanged", () => {
   const same = buildApptCard(row("s", 30), "upcoming", "Carisma Spa");
   const other = buildApptCard(row("s", 30, { brandName: "Carisma Slimming" }), "upcoming", "Carisma Spa");
+  // The flag still says "another brand's" (the booking page reads it) …
   assert.equal(same.showBrand, false);
   assert.equal(other.showBrand, true);
-  assert.match(apptCardHTML(other), /cw-appt__brand/);
-  assert.doesNotMatch(apptCardHTML(same), /cw-appt__brand/);
+  // … but a row names the brand either way (account-elevation D7: members hold bookings at three brands).
+  assert.match(apptCardHTML(other), /<span class="cw-label">Carisma Slimming<\/span>/);
+  assert.match(apptCardHTML(same), /<span class="cw-label">Carisma Spa<\/span>/);
+  // Negative control: a row that carries no brand draws no empty label.
+  const none = buildApptCard(row("n", 30, { brandName: "" }), "upcoming", "Carisma Spa");
+  assert.doesNotMatch(apptCardHTML(none), /class="cw-label"/);
 });
 
 test("Carisma Medical rows never become cards", () => {
