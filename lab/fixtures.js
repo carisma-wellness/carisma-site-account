@@ -7,6 +7,11 @@
  * says it does: a booking "3 days out" is reschedulable, one "tomorrow 09:00"
  * may or may not be, one "in 5 hours" never is.
  */
+import { loyaltyMe, loyaltySummary, loyaltyRewards, loyaltyActivity, loyaltyPerks, loyaltyPreferences, referralsMe } from "./circle-fixtures.js";
+
+/** The recorded staging Circle answers (read-only, test/fixtures), the base every Circle world is built on. */
+const STAGING = await fetch("/test/fixtures/circle-staging-2026-11-19.json").then((r) => (r.ok ? r.json() : null), () => null);
+
 const H = 3600_000;
 const now = Date.now();
 /** Round to the next half hour, so the lab never shows a 00:35 appointment. */
@@ -42,6 +47,8 @@ function card(o) {
     venuePhone: "+35627802062",
     balance: o.balanceDue ? { amount: o.balanceDue, since: at(-48) } : null,
     actions: o.actions,
+    // BE-g: every visit in the lab earns (the clinics' strict listing draws the Overview's Circle block only then).
+    circleEligible: true,
   };
 }
 
@@ -84,7 +91,18 @@ function detail(c, extra = {}) {
   };
 }
 
-export const DETAIL = Object.fromEntries([...UPCOMING, ...PAST].map((c) => [c.id, detail(c)]));
+/** World "new" (what the CEO saw live): nothing booked, one past visit with €127.49 still to pay. */
+export const PAST_NEW = [
+  card({ id: "n1", status: "COMPLETED", start: new Date("2026-08-26T15:00:00+02:00").toISOString(), mins: 60, brand: "Carisma Spa", venue: "Hugo's Hotel", service: "Hawaiian Lomi Lomi", staff: "Maria Borg", total: 127.49, paid: 0, balanceDue: 127.49,
+    actions: ACTIONS.open({ canConfirm: false, canReschedule: false, canCancel: false, canRebook: true, canPayBalance: true, balanceDue: 127.49 }) }),
+];
+export const STATEMENT_NEW = {
+  totalDue: 127.49,
+  due: [{ kind: "appointment_balance", description: "Hawaiian Lomi Lomi", amountDue: 127.49, amountPaid: 0, total: 127.49, dueAt: null, occurredAt: PAST_NEW[0].startTime, appointmentId: "n1" }],
+  history: [],
+};
+
+export const DETAIL = Object.fromEntries([...UPCOMING, ...PAST, ...PAST_NEW].map((c) => [c.id, detail(c)]));
 
 export const SESSION = {
   signedIn: true,
@@ -156,8 +174,14 @@ const SLOTS = (date) => {
 /** Which wallets this lab brand "has configured" — Spa has both, the rest none. */
 const labBrand = () => (typeof document !== "undefined" && document.body && document.body.dataset.labBrand) || "";
 
-/** state = "full" | "empty" — which world the member lives in. */
-export function fixtureFetch(state = "full") {
+/**
+ * state = "full" | "empty" | "error" | "slow" | "paused" | "taken" — the lab's original states.
+ * world = "full" | "new" — the Circle-era worlds (account-elevation 2026-12-01); "new" = Level 1, nothing booked.
+ * status = the brand's LIVE public Circle status (levels, referral ladder), handed in by the server.
+ */
+export function fixtureFetch(state = "full", { world = "full", status = null, brand = "" } = {}) {
+  const isNew = world === "new";
+  const me = loyaltyMe(world, status, STAGING);
   const empty = state === "empty";
   const failing = state === "error";
   const slow = state === "slow";
@@ -168,7 +192,10 @@ export function fixtureFetch(state = "full") {
     const p = u.pathname.replace("/api/auth/proxy", "");
     const method = (init.method || "GET").toUpperCase();
     console.log("[lab fetch]", method, u.pathname + u.search);
-    if (u.pathname === "/api/auth/session") return Promise.resolve(new Response(JSON.stringify(empty ? EMPTY_SESSION : SESSION), { status: 200 }));
+    if (u.pathname === "/api/auth/session") {
+      const sess = empty || isNew ? EMPTY_SESSION : SESSION;
+      return Promise.resolve(new Response(JSON.stringify({ ...sess, loyalty: loyaltySummary(me) }), { status: 200 }));
+    }
     // A reschedule moves the fixture, so the re-render shows the new time —
     // unless the lab asked for the race ("taken"), where someone else won.
     const rs = /^\/client\/booking\/appointments\/([^/]+)\/reschedule$/.exec(p);
@@ -196,8 +223,18 @@ export function fixtureFetch(state = "full") {
     if (failing && p.startsWith("/client/")) return fail();
     // "slow": reads never answer, so the skeleton stays on screen.
     if (slow && p.startsWith("/client/")) return new Promise(() => {});
+    // Carisma Circle (shapes: the staging recording) and Refer a friend.
+    if (p === "/client/loyalty/me") return ok(me);
+    if (p === "/client/loyalty/summary") return ok(loyaltySummary(me));
+    if (p === "/client/loyalty/rewards") return ok(loyaltyRewards(brand, world, STAGING));
+    if (p === "/client/loyalty/activity") return ok(loyaltyActivity(world));
+    if (p === "/client/loyalty/perks") return ok(loyaltyPerks(me, STAGING));
+    if (p === "/client/loyalty/preferences") return ok(loyaltyPreferences(status));
+    if (p === "/client/loyalty/points-bookings") return ok({ enabled: true, items: [] });
+    if (p === "/client/referrals/me") return ok(referralsMe(world, status));
     if (p === "/client/booking/appointments") {
       const f = u.searchParams.get("filter");
+      if (isNew) return ok(f === "past" ? PAST_NEW : []);
       if (empty) return ok([]);
       return ok(f === "past" ? PAST : UPCOMING);
     }
@@ -205,12 +242,12 @@ export function fixtureFetch(state = "full") {
     if (m) return DETAIL[m[1]] ? ok(DETAIL[m[1]]) : Promise.resolve(new Response(JSON.stringify({ error: "Appointment not found" }), { status: 404 }));
     if (/cancellation-preview$/.test(p)) return ok({ kind: "LATE_CANCEL", feeAmount: 60, forfeitAmount: 0, chargeAmount: 60, cardLast4: "4242", policyText: "Later cancellations are charged 50%." });
     if (p === "/client/booking/slots") return ok(SLOTS(u.searchParams.get("date")));
-    if (p === "/client/gift-cards") return ok(empty ? [] : GIFT_CARDS);
-    if (p === "/client/packages") return ok(empty ? [] : PACKAGES);
-    if (p === "/client/credit-balance") return ok({ balance: empty ? 0 : 85 });
-    if (p === "/client/account/statement") return ok(empty ? { totalDue: 0, due: [], history: [] } : STATEMENT);
-    if (p === "/client/account/documents") return ok(empty ? [] : DOCUMENTS);
-    if (p === "/client/membership") return ok(empty ? [] : state === "paused" ? MEMBERSHIP_PAUSED : MEMBERSHIP_ACTIVE);
+    if (p === "/client/gift-cards") return ok(empty || isNew ? [] : GIFT_CARDS);
+    if (p === "/client/packages") return ok(empty || isNew ? [] : PACKAGES);
+    if (p === "/client/credit-balance") return ok({ balance: empty || isNew ? 0 : 85 });
+    if (p === "/client/account/statement") return ok(empty ? { totalDue: 0, due: [], history: [] } : isNew ? STATEMENT_NEW : STATEMENT);
+    if (p === "/client/account/documents") return ok(empty || isNew ? [] : DOCUMENTS);
+    if (p === "/client/membership") return ok(empty || isNew ? [] : state === "paused" ? MEMBERSHIP_PAUSED : MEMBERSHIP_ACTIVE);
     if (p === "/client/wallet/availability") return ok(labBrand() === "spa" ? { apple: true, google: true } : { apple: false, google: false });
     if (/^\/client\/wallet\/appointments\/[^/]+\/(apple|google)$/.test(p)) return ok({ url: "https://pay.google.com/gp/v/save/lab" });
     return Promise.resolve(new Response("{}", { status: 404 }));
