@@ -135,10 +135,16 @@ test("R5.4 states: below zero, under 18, paused, birthday credit ending, ready o
   assert.equal(expiringText(bday, nov15), "", "22 days out: the dated part says it, not the ending-soon sentence");
   assert.equal(expiringText(bday, Date.parse("2026-12-08T10:00:00Z")), "", "a day past the end: nothing");
   assert.equal(datedText(bday.datedEnds, bday.pointsPerEuro), "€20.00 of it until Mon 7 Dec");
-  const bh = circleHeroHTML(bday);
+  // The clock is pinned (22 days out, before the last notice window): the fixture's Mon 7 Dec 2026 stopped being
+  // "outside the window" on 23 Nov 2026, which is why this test went red with an unpinned Date.now().
+  const bh = circleHeroHTML(bday, { now: nov15 });
   assert.match(bh, /cc-bal[^>]*>€72\.40<\/p><p class="cc-dated"[^>]*>€20\.00 of it until Mon 7 Dec<\/p><p class="cc-read"/, "X4: directly under the balance");
   assert.match(bh, /cc-next[^>]*>€290 more this year to reach Level 4 · Diamond</, "the Hero's next step is the level's (board 10)");
   assert.equal((bh.match(/€20\.00/g) || []).length, 1, "the dated line only");
+  // Inside the last window (Mon 30 Nov) the same place carries the ending-soon sentence instead, once.
+  const bhEnding = circleHeroHTML(bday, { now: nov30 });
+  assert.match(bhEnding, /cc-bal[^>]*>€72\.40<\/p><p class="cc-dated cc-ending"[^>]*>Your €20\.00 birthday credit ends Mon 7 Dec\. Use it on a treatment before then\.<\/p><p class="cc-read"/, "X5: the ending-soon sentence under the balance in its last window");
+  assert.equal((bhEnding.match(/€20\.00/g) || []).length, 1, "one figure, said once");
   // Left: never a figure.
   assert.equal(readCircleState(LEFT).kind, "left");
   assert.doesNotMatch(circlePanelStateHTML(readCircleSummaryState(LEFT)), /€|points/);

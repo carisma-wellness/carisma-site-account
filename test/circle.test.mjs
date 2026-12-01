@@ -216,7 +216,9 @@ test("the portal: not opted in draws nothing Circle; opted in draws only HIDDEN,
   const off = accountPortalHTML(buildPortalModel(session, "home", { siteBrand: "Carisma Spa" }));
   assert.doesNotMatch(off, /data-cw-circle|Credit &amp; rewards|\/account\/rewards/);
   const on = accountPortalHTML(buildPortalModel(session, "home", { siteBrand: "Carisma Spa", circleRail: true }));
-  assert.match(on, /<a class="cw-nav__link" href="\/account\/rewards" data-cw-circle-rail hidden>Credit &amp; rewards<\/a>/);
+  // account-elevation WP1: the rail row carries its icon and its words in a span; still drawn hidden, still empty of data.
+  assert.match(on, /<a class="cw-nav__link" href="\/account\/rewards" data-cw-circle-rail hidden><svg class="cw-icon"[^>]*>[\s\S]*?<\/svg><span class="cw-nav__text">Credit &amp; rewards<\/span><\/a>/);
+  assert.match(on, /<div class="cw-member__circle" data-cw-circle-slot="rail" hidden><\/div>/);
   assert.match(on, /<div class="cw-circle-slot" data-cw-circle-slot="home" hidden><\/div>/);
   // Medical never, opted in or not.
   assert.equal(circleAllowedOn("Carisma Medical"), false);
@@ -328,11 +330,12 @@ test("/account/rewards: off or 404 sends the member back to the account; live dr
   mountAccountPortal(live.doc, { view: "rewards", fetchImpl: live.fetchImpl, navigate: live.navigate, circle: true, bookHref: "/treatments" });
   await settle();
   assert.deepEqual(live.navs, []);
-  assert.match(live.mount.innerHTML, /<h1 class="cw-title"[^>]*>Credit &amp; rewards<\/h1>/);
+  // account-elevation WP4: the page's own hero carries the h1 (one accent word, the same words).
+  assert.match(live.mount.innerHTML, /<h1 class="cw-title"[^>]*>Credit &amp; <span class="cw-acc">rewards<\/span><\/h1>/);
   assert.match(live.mount.innerHTML, /data-cw-qc="carisma-circle-v2-20261117"/);
   assert.match(live.mount.innerHTML, /href="\/account\/rewards" aria-current="page" data-cw-circle-rail>/);
   assert.match(live.mount.innerHTML, /data-cw-circle="hero"/);
-  assert.match(live.mount.innerHTML, /All five levels/);
+  assert.match(live.mount.innerHTML, /id="levels"[^>]*data-cw-circle="levels"[\s\S]*aria-label="The five levels"/, "the level journey");
 });
 
 /* ── Server: the session fold and the proxy doors ──────────────────────── */

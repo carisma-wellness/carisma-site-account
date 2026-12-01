@@ -1,5 +1,20 @@
-import { type ReferralBrandKey, type ReferralFriendOffer } from "./referral.js";
 export declare const MEMBER_RECORDS_QC = "account-records-20260922";
+/**
+ * Step inside the house envelope.
+ *
+ * Keyed on `data` being PRESENT, not on `success === true`. The live routes all
+ * send `{success:true,data}`, but a cached body, a proxy that replays only the
+ * payload, or a route written before the helper existed sends the bare object —
+ * and a strict check turns each of those into a silently empty section rather
+ * than an error anyone would see.
+ */
+export declare function unwrap(body: unknown): unknown;
+/** Rows out of any of the house shapes: `[]`, `{data:[]}`, `{items:[]}`. */
+export declare function rows(body: unknown): Array<Record<string, unknown>>;
+export declare function str(v: unknown): string;
+export declare function num(v: unknown): number;
+/** The first of several possible field names, for DTOs written years apart. */
+export declare function firstOf(o: Record<string, unknown>, keys: string[]): unknown;
 /**
  * What a record view may know about the page around it. Optional: bodyFor is
  * called with answers alone today, and every view renders correctly without
@@ -68,6 +83,22 @@ export declare function monthOf(raw: string): {
     key: string;
     label: string;
 };
+/**
+ * The date tile's three parts on the Malta clock ("Mon" "2" "Nov"), or null when the date is unreadable
+ * (the tile then draws its dot).
+ */
+export declare function dateTileParts(raw: string): {
+    wk: string;
+    day: string;
+    mon: string;
+} | null;
+/** "Carisma Aesthetics" → "Aesthetics" (the wallet's "{Brand} balance" tile). "" with no brand. */
+export declare function brandShort(siteBrand?: string): string;
+export declare const GIFT_ICON: string;
+export declare function emptyHTML(glyph: string, title: string, text: string, action?: string): string;
+export declare function sectionHead(title: string, count?: number): string;
+/** Every record view's root. The class lets the stylesheet retire the legacy wrapper around it. */
+export declare function recordRoot(view: string, inner: string): string;
 export interface GiftCardView {
     code: string;
     balance: number;
@@ -174,6 +205,32 @@ export declare function walletTotal(m: WalletModel, siteBrand?: string): number;
 export declare function walletElsewhere(m: WalletModel, siteBrand?: string): number;
 /** "Credit €85.00 · 2 gift cards · 1 package" — only the parts that exist. */
 export declare function walletSources(m: WalletModel): string;
+/**
+ * What is left on a gift card, as a share of what it was worth (0–100), for its remaining bar. null when the
+ * read did not say what it was worth (then no bar is drawn: a bar with no "of" would invent a figure).
+ */
+export declare function giftRemainingShare(g: GiftCardView): number | null;
+/**
+ * The gift cards the hero's figure counts (account-elevation, the "{n} gift cards" tile): this site's cards
+ * (spendableHere, the same rule as walletTotal) that still hold money. Their total is exactly the gift-card part
+ * of walletTotal, so the brand balance tile plus this tile add up to the big number.
+ */
+export declare function walletGiftCardsHere(m: WalletModel, siteBrand?: string): {
+    count: number;
+    total: number;
+};
+/**
+ * Sessions left, summed across EVERY live package (BUILD-PLAN D6; Overview's strip used to count the first
+ * package only). A package's own count comes first; a package that sent none counts its treatments' remaining
+ * sessions. Expired or cancelled packages add nothing: their sessions cannot be booked.
+ */
+export declare function walletSessionsLeft(m: WalletModel): number;
+/**
+ * One gift card as a keepsake (account-elevation): its brand (or "Gift card"), who it is from, the amount left
+ * large, "of {original} · valid until {date}" in the kit's words, a remaining bar, the code. A referral reward
+ * keeps its "Referral reward" tag; a spent card its "Spent" tag. Refer a friend lists its rewards with this too.
+ */
+export declare function giftCardHTML(g: GiftCardView): string;
 export declare function walletHTML(m: WalletModel, ctx?: RecordsContext): string;
 export interface StatementLineView {
     description: string;
@@ -238,108 +295,6 @@ export interface MembershipModel {
 }
 export declare function buildMembershipModel(body: unknown): MembershipModel;
 export declare function membershipHTML(m: MembershipModel, ctx?: RecordsContext): string;
-/**
- * GET /client/referrals/me (referral v2 pack, 06 §3). A member has ONE code,
- * good at every brand whose programme is live; each live brand sends its own
- * card with its own words and link. The page leads with THIS site's programme
- * and lists the others under it.
- *
- * What the member is told about a friend is deliberately thin: an initial, the
- * brand and where the voucher is. Never the treatment, the amount the friend
- * spent, or the day (02 §11).
- */
-/**
- * `no_voucher`: the friend qualified and the member's voucher was skipped for a
- * programme reason (a cap, the monthly budget, netting). `not_eligible` is for
- * a friend who did not qualify. Anything newer renders without a chip.
- */
-export type ReferFriendStatus = "claimed" | "joined" | "on_its_way" | "rewarded" | "no_voucher" | "not_eligible" | "withdrawn";
-export interface ReferProgrammeView {
-    brandName: string;
-    /** "aesthetics" | "slimming" | "spa" | …: which site family runs this programme. */
-    family: string;
-    /** The friend's side, as the friend reads it: "€20 off your first visit (minimum spend €50)". */
-    offerText: string;
-    /** The member's side: "€20 voucher for you". */
-    rewardText: string;
-    /** "After your friend's visit" | "As soon as your friend has paid". */
-    releaseText: string;
-    voucherValidityDays: number;
-    /** https only; anything else is dropped rather than linked. */
-    termsUrl: string | null;
-    shareUrl: string | null;
-    /**
-     * False while a friend using the code here would be refused because of the
-     * MEMBER (the brand wants a paid visit first). Nothing is offered to share
-     * for this brand then; `referBlockedText` says why. A card without the field
-     * (an older backend) can refer.
-     */
-    canRefer: boolean;
-    /** Why not, in the member's own words ("Your code starts working after your first paid visit with us."). */
-    referBlockedText: string | null;
-    /** spa | aesthetics | slimming (the server's `brandKey`, else read from the name). */
-    brandKey: ReferralBrandKey | null;
-    /** The friend's offer in numbers (`programmes[].friend`), for the share message. */
-    friend: ReferralFriendOffer | null;
-}
-export interface ReferFriendView {
-    id: string;
-    /** "A." — the backend sends an initial, never a name. */
-    initial: string;
-    /** First name, only for a friend who saved the gift and has not booked (`claimed`). */
-    firstName: string | null;
-    brandName: string | null;
-    /** spa | aesthetics | slimming, or null. */
-    brandKey: ReferralBrandKey | null;
-    /** One of ReferFriendStatus, or whatever a newer server sent (rendered without a chip). */
-    status: string;
-}
-export interface ReferModel {
-    code: string;
-    /** This site's programme; failing that, the first live one. Null when none is live. */
-    programme: ReferProgrammeView | null;
-    /** Every other live programme. */
-    others: ReferProgrammeView[];
-    /** What Share and Copy link send: this site's own link when it runs the programme. */
-    shareUrl: string | null;
-    friends: ReferFriendView[];
-    /** Earned vouchers still to spend, as wallet gift cards (withdrawn, cancelled and expired ones are left out). */
-    rewards: GiftCardView[];
-    /** Vouchers earned and not yet issued ("€20 on its way"), in euros. */
-    pending: number;
-    /** One panel per brand the member can share (Spa, Aesthetics, Slimming), this site's first. */
-    brands: ReferBrandPanel[];
-    /** The ladder (cents per friend), or null. */
-    ladder: Array<{
-        friend: number;
-        cents: number;
-    }> | null;
-    /** Friends who have qualified so far (on its way or rewarded). */
-    qualified: number;
-}
-/** One brand's share panel on the refer view. */
-export interface ReferBrandPanel {
-    key: ReferralBrandKey;
-    brandName: string;
-    link: string | null;
-    offer: ReferralFriendOffer | null;
-    /** The programme's own words, when the server sent a card for this brand. */
-    programme: ReferProgrammeView | null;
-    canRefer: boolean;
-    blockedText: string | null;
-    termsUrl: string | null;
-}
-/**
- * Which site family a brand belongs to. Hair Clinic has no programme of its
- * own: it runs on Aesthetics' (the backend's BRAND_IS_ALIAS), so a Hair Clinic
- * member is shown the Aesthetics card and shares a Hair Clinic link.
- */
-export declare function referFamily(brand: string): string;
-export declare function buildReferModel(body: unknown, ctx?: RecordsContext): ReferModel;
-/**
- * What a share sends (kept for older callers): the warm message with the link at the end.
- * Every share button on the refer view uses `referralShareMessage` (src/ui/referral.ts).
- */
-export declare function referShareText(p: ReferProgrammeView, code: string): string;
-export declare function referHTML(m: ReferModel): string;
+export { buildReferModel, referFamily, referHTML, referShareText } from "./refer.js";
+export type { ReferBrandPanel, ReferFriendStatus, ReferFriendView, ReferModel, ReferProgrammeView } from "./refer.js";
 //# sourceMappingURL=records.d.ts.map

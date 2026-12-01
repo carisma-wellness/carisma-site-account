@@ -1,13 +1,3 @@
-/**
- * Carisma Circle: the Overview card set, the Credit & rewards page, the
- * wallet line. Same contract as every portal sheet: each rule starts
- * `.carisma-portal` and reads only `var(--cw-account-*)` (no raw colour —
- * test/portal-wave1.test.mjs reads PORTAL_RULES_CSS for hex and rgba).
- *
- * A Circle slot is drawn `hidden` and stays out of the layout until
- * browser.ts fills it, so a site whose member read answers enabled:false
- * renders pixel-for-pixel what it rendered before.
- */
 export declare const PORTAL_CIRCLE_CSS: string;
 /**
  * The header-panel row. The panel sheet (chromeCss.ts) is not under

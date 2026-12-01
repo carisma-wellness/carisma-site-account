@@ -1,131 +1,241 @@
 /**
- * Carisma Circle: the Overview card set, the Credit & rewards page, the
- * wallet line. Same contract as every portal sheet: each rule starts
- * `.carisma-portal` and reads only `var(--cw-account-*)` (no raw colour —
- * test/portal-wave1.test.mjs reads PORTAL_RULES_CSS for hex and rgba).
+ * Carisma Circle on the member account (account-elevation WP4, 1 Dec 2026): the Credit & rewards page (hero, level
+ * journey, reward cards, ways to earn, activity, member number, offers, leave), the Overview card, the Wallet's credit
+ * card, the hero's level pills and the Circle blocks in Details. Same contract as every portal sheet: each rule starts
+ * `.carisma-portal`, colours are `--cw-acct2-*` tokens only (alpha through color-mix; test/portal-wave1.test.mjs
+ * reads PORTAL_RULES_CSS for hex and rgba), media queries at 760 only.
  *
- * A Circle slot is drawn `hidden` and stays out of the layout until
- * browser.ts fills it, so a site whose member read answers enabled:false
- * renders pixel-for-pixel what it rendered before.
+ * The Circle PARTS (`.cc-*`: the jewel slot, the lists of what a level unlocks / gives) keep their own shared sheet
+ * (`circlePartsCSS`, appended unchanged at the end); this sheet only places them.
+ *
+ * A Circle slot is drawn `hidden` and stays out of the layout until browser.ts fills it, so a site whose member read
+ * answers enabled:false renders pixel-for-pixel what it rendered before.
  */
+const A = (name: string) => `var(--cw-acct2-${name})`;
+const MIX = (name: string, pct: number) => `color-mix(in srgb, var(--cw-acct2-${name}) ${pct}%, transparent)`;
+const LABEL = "var(--cw-account-label-font)";
+const HAIR = `inset 0 1px 0 ${A("hair")}`;
+
 export const PORTAL_CIRCLE_CSS = `
+/* ── Carisma Circle on the member account (account-elevation WP4) ──── */
 /* ── Slots: nothing until filled ─────────────────────────────────────── */
 .carisma-portal .cw-circle-slot[hidden], .carisma-portal [data-cw-circle-rail][hidden] { display: none !important; }
 .carisma-portal .cw-circle-slot { display: contents; }
 
-/* ── Shared figures ───────────────────────────────────────────────────── */
-.carisma-portal .cw-circle__value {
-  font-family: var(--cw-account-display-font);
-  font-weight: var(--cw-account-display-weight);
-  font-size: 40px;
-  line-height: 1.05;
-  color: var(--cw-account-display-ink);
-  font-variant-numeric: lining-nums tabular-nums;
+/* ── The jewel on its soft glow (words beside or under it, never on it) ── */
+.carisma-portal .cw-cc-jewel { position: relative; display: grid; place-items: center; flex: none; }
+.carisma-portal .cw-cc-jewel::before {
+  content: ""; position: absolute; inset: 6% 2% 14%; border-radius: 50%;
+  background: radial-gradient(closest-side, ${A("g0")} 0%, ${A("glow")} 55%, transparent 100%);
 }
-.carisma-portal .cw-circle__points { font-size: 14px; line-height: 20px; color: var(--cw-account-accent-text); font-weight: 500; }
-.carisma-portal .cw-circle__line { font-size: 15px; line-height: 22px; color: var(--cw-account-ink); }
-.carisma-portal .cw-circle__rule { font-size: 14px; line-height: 20px; color: var(--cw-account-muted); }
-.carisma-portal .cw-circle__level {
-  font-family: var(--cw-account-display-font);
-  font-weight: var(--cw-account-display-weight);
-  text-transform: var(--cw-account-display-case);
-  letter-spacing: var(--cw-account-display-tracking);
-  font-size: 24px;
-  line-height: 30px;
-  color: var(--cw-account-display-ink);
+.carisma-portal .cw-cc-jewel > * { position: relative; filter: drop-shadow(0 22px 22px ${MIX("shadow-color", 28)}); }
+.carisma-portal .cw-cc-jewel--hero { padding: 8px 4px; }
+.carisma-portal .cw-cc-pilljewel { display: inline-grid; place-items: center; flex: none; }
+.carisma-portal .cw-cc-lvl { font-size: 15px; line-height: 1.4; font-weight: 500; color: ${A("ink")}; }
+.carisma-portal .cw-cc-read { color: ${A("body")}; }
+.carisma-portal .cw-cc-hold { margin-top: 14px; }
+
+/* ── Credit & rewards: the hero band ─────────────────────────────────── */
+.carisma-portal .cw-cc-top { display: grid; min-width: 0; }
+.carisma-portal .cw-cc-herofig { margin-top: 4px; }
+.carisma-portal .cw-cc-big { align-items: flex-end; flex-wrap: wrap; gap: 6px 18px; }
+.carisma-portal .cw-cc-big > .cw-cc-read { padding-bottom: 10px; font-size: 15px; line-height: 1.5; }
+.carisma-portal .cw-cc-big .cw-cc-dot { display: block; width: 0; height: 0; overflow: hidden; }
+.carisma-portal .cw-cc-facts { margin-top: 18px; }
+.carisma-portal .cw-cc-fact { white-space: normal; line-height: 1.35; padding-top: 7px; padding-bottom: 7px; }
+.carisma-portal .cw-cc-fact--ending { background: ${A("due-bg")}; box-shadow: inset 0 0 0 1px ${A("due-line")}; color: ${A("due")}; }
+.carisma-portal .cw-cc-fact--ending b { color: ${A("due")}; }
+.carisma-portal .cw-cc-heroacts { margin-top: 24px; }
+.carisma-portal .cw-cc-herofig > .cw-cc-cond { margin-top: 16px; max-width: 62ch; }
+
+/* ── The level journey: five stones stand above one path; nothing crosses a stone ── */
+.carisma-portal .cw-cc-journey__cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.carisma-portal .cw-cc-journey__next { margin-top: 8px; font-size: 19px; }
+.carisma-portal .cw-cc-journey__paid { font-size: 15px; color: ${A("body")}; }
+.carisma-portal .cw-cc-journey__paid b { font-weight: 600; color: ${A("ink")}; }
+.carisma-portal .cw-cc-journey__track { position: relative; margin-top: 28px; }
+.carisma-portal .cw-cc-journey__path {
+  position: absolute; left: calc(50% / var(--cw-cc-n, 5)); right: calc(50% / var(--cw-cc-n, 5)); top: 136px; height: 6px;
+  border-radius: 999px; background: ${A("hair")}; box-shadow: inset 0 1px 1px ${MIX("shadow-color", 12)};
 }
-
-/* ── Overview card set ───────────────────────────────────────────────── */
-.carisma-portal .cw-circle-ov { display: grid; gap: 16px; }
-
-/* ── Credit & rewards page ───────────────────────────────────────────── */
-.carisma-portal .cw-circle { gap: 40px; }
-.carisma-portal .cw-circle-act { list-style: none; display: grid; }
-
-.carisma-portal .cw-circle-act__row {
-  display: flex; justify-content: space-between; align-items: center; gap: 16px;
-  padding: 14px 0; border-top: 1px solid var(--cw-account-line);
+.carisma-portal .cw-cc-journey__fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: var(--cw-cc-fill, 0%); border-radius: 999px;
+  background: ${A("metal")}; box-shadow: inset 0 1px 0 ${MIX("g0", 50)};
 }
-.carisma-portal .cw-circle-act__text { min-width: 0; display: grid; gap: 2px; }
-.carisma-portal .cw-circle-act__label { font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
-.carisma-portal .cw-circle-act__meta { font-size: 13px; line-height: 18px; color: var(--cw-account-muted); }
-.carisma-portal .cw-circle-act__amt { display: grid; justify-items: end; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.carisma-portal .cw-circle-act__amt--in { color: var(--cw-account-ok-text); }
-.carisma-portal .cw-circle-act__amt--out { color: var(--cw-account-ink); }
-.carisma-portal .cw-circle-act__pts { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--cw-account-muted); }
-.carisma-portal .cw-circle-act + .cw-btn { margin-top: 12px; }
+.carisma-portal .cw-cc-stones { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cw-cc-n, 5), minmax(0, 1fr)); }
+.carisma-portal .cw-cc-stone { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 6px; min-width: 0; }
+.carisma-portal .cw-cc-stone__jewel { display: grid; place-items: end center; height: 116px; }
+.carisma-portal .cw-cc-stone__node { position: relative; z-index: 1; margin-top: 14px; flex: none; }
+.carisma-portal .cw-cc-stone__text { display: grid; justify-items: center; gap: 2px; margin-top: 18px; min-width: 0; }
+.carisma-portal .cw-cc-stone__text > b { font-size: 15.5px; line-height: 1.4; font-weight: 500; color: ${A("ink")}; }
+.carisma-portal .cw-cc-stone__text > span:not(.cw-chip) { font-size: 14px; line-height: 1.45; color: ${A("muted")}; }
+.carisma-portal .cw-cc-stone__chip { margin-top: 10px; justify-self: center; }
+.carisma-portal .cw-cc-stone--far .cw-cc-stone__jewel { opacity: 0.55; filter: grayscale(0.3); }
+.carisma-portal .cw-cc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 30px; padding-top: 28px; box-shadow: ${HAIR}; }
+.carisma-portal .cw-cc-cols > .cw-cc-col { margin-top: 0; align-content: start; }
+.carisma-portal .cw-cc-col--own:only-child { grid-column: 1 / -1; }
+.carisma-portal .cw-cc-perk .cw-link { margin-left: 0.4em; white-space: nowrap; }
+.carisma-portal .cw-cc-col .cc-gives__until { display: block; width: 100%; margin-top: 2px; font-family: var(--cw-account-body-font); font-size: 14px; line-height: 1.45; font-weight: 400; letter-spacing: 0; text-transform: none; color: ${A("muted")}; }
+.carisma-portal .cw-cc-soon { display: block; margin-top: 4px; font-size: 14px; line-height: 1.45; color: ${A("muted")}; }
+.carisma-portal .cw-cc-journey__foot { margin-top: 26px; padding-top: 18px; box-shadow: ${HAIR}; }
 
-/* ── A member who left (W3): the date, what rejoining means, Rejoin ──── */
-.carisma-portal .cw-circle-left { display: grid; gap: 10px; align-content: start; }
-.carisma-portal .cw-circle-left .cw-actions { margin-top: 6px; }
-.carisma-portal .cw-circle-left-wrap { display: grid; }
-
-/* ── Offers and reminders (W3): two boxes, three brands ──────────────── */
-.carisma-portal .cw-circle-prefs__card { display: grid; gap: 14px; }
-.carisma-portal .cw-circle-prefs__row { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 12px; }
-.carisma-portal .cw-circle-prefs__box {
-  width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--cw-account-accent);
-  cursor: pointer;
+/* ── What your credit buys: photo cards (or the designed no-photo card, D8) ── */
+.carisma-portal .cw-cc-buys { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.carisma-portal .cw-cc-buy { min-width: 0; }
+.carisma-portal .cw-cc-buy__in {
+  display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 22px; background: ${A("g0")};
+  box-shadow: 0 22px 44px -30px ${MIX("shadow-color", 50)}, inset 0 0 0 1px ${A("hair")}; color: inherit; text-decoration: none;
+  transition: box-shadow 300ms var(--cw-soft), transform 300ms var(--cw-soft);
 }
-.carisma-portal .cw-circle-prefs__box:focus-visible { outline: 2px solid var(--cw-account-focus); outline-offset: 2px; }
+.carisma-portal a.cw-cc-buy__in:hover { transform: translateY(-2px); box-shadow: 0 26px 48px -28px ${MIX("shadow-color", 55)}, inset 0 0 0 1px ${A("field")}; }
+.carisma-portal .cw-cc-buy__fig { position: relative; margin: 0; height: 190px; overflow: hidden; background: ${A("tint")}; }
+.carisma-portal .cw-cc-buy__fig > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.carisma-portal .cw-cc-buy--far .cw-cc-buy__fig > img { filter: saturate(0.75); }
+.carisma-portal .cw-cc-buy__fig--none {
+  display: grid; place-items: center; align-content: center; gap: 12px; color: ${A("text")};
+  background: linear-gradient(150deg, ${A("g0")} 0%, ${A("tint")} 58%, ${A("tint2")} 100%);
+}
+.carisma-portal .cw-cc-buy__mark {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: ${A("jgold")};
+  background: ${MIX("g0", 80)}; box-shadow: inset 0 0 0 1px ${A("key")}, 0 12px 24px -16px ${MIX("shadow-color", 50)};
+}
+.carisma-portal .cw-cc-buy__brand { font-family: ${LABEL}; font-size: 12px; line-height: 1.4; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: ${A("text")}; }
+.carisma-portal .cw-cc-buy__fig .cw-cc-buy__tag { position: absolute; left: 14px; top: 14px; }
+.carisma-portal .cw-cc-buy__fig .cw-cc-buy__tag:not(.cw-chip--ok) { background: ${MIX("g0", 92)}; }
+.carisma-portal .cw-cc-buy__body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 18px 20px 20px; }
+.carisma-portal .cw-cc-buy__mins { font-size: 15px; line-height: 1.45; color: ${A("body")}; }
+.carisma-portal .cw-cc-buy__body > .cw-mini { display: block; flex: none; margin-top: auto; }
+.carisma-portal .cw-cc-buy__body > :nth-last-child(3) { margin-bottom: 14px; }
+.carisma-portal .cw-cc-buy__line { margin-top: 10px; font-size: 15px; line-height: 1.45; color: ${A("ink")}; }
+
+/* ── More ways to earn: one card of rows ─────────────────────────────── */
+.carisma-portal .cw-cc-earn__list { list-style: none; margin: 0; padding: 0; }
+.carisma-portal .cw-cc-earn__list > .cw-line:first-child { padding-top: 0; }
+.carisma-portal .cw-cc-earn__text { display: grid; gap: 2px; min-width: 0; }
+.carisma-portal .cw-cc-earn__end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 18px; }
+.carisma-portal .cw-cc-earn__acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.carisma-portal .cw-cc-earn__foot { margin-top: 4px; padding-top: 16px; box-shadow: ${HAIR}; }
+.carisma-portal .cw-cc-earn__card > .cw-circle-prefs__msg { margin-top: 10px; }
+
+/* ── Activity: ledger rows, state chip, amount over points ───────────── */
+.carisma-portal .cw-cc-act > .cw-section__head { align-items: baseline; }
+.carisma-portal .cw-cc-saved { font-size: 15px; color: ${A("body")}; }
+.carisma-portal .cw-cc-saved > b { font-weight: 600; color: ${A("ink")}; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.carisma-portal .cw-circle-act { list-style: none; margin: 0; padding: 0; }
+.carisma-portal .cw-circle-act__row { min-height: 68px; }
+.carisma-portal .cw-circle-act__label { overflow-wrap: anywhere; }
+.carisma-portal .cw-circle-act__amt { min-width: 86px; text-align: right; white-space: nowrap; }
+.carisma-portal .cw-circle-act__amt--out { color: ${A("ink")}; }
+.carisma-portal .cw-cc-act > .cw-circle-act__more, .carisma-portal .cw-cc-act > .cw-tlink { margin-top: 16px; justify-self: start; }
+
+/* ── Overview: the Circle card ───────────────────────────────────────── */
+.carisma-portal .cw-cc-ov { display: grid; align-content: start; min-width: 0; }
+.carisma-portal .cw-cc-ov__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 18px; }
+.carisma-portal .cw-cc-ov__top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; }
+.carisma-portal .cw-cc-ov__fig > .cw-cc-bal { margin-top: 8px; }
+.carisma-portal .cw-cc-ov__fig > .cw-cc-read { margin-top: 8px; font-size: 15px; line-height: 1.55; }
+.carisma-portal .cw-cc-ov__fig > .cw-cc-line { margin-top: 6px; }
+.carisma-portal .cw-cc-next { margin-top: 22px; }
+.carisma-portal .cw-cc-track { margin-top: 22px; }
+.carisma-portal .cw-cc-track > .cw-track { gap: 14px; }
+.carisma-portal .cw-cc-track__stone { display: grid; place-items: center; }
+.carisma-portal .cw-cc-track .cw-path { min-width: 0; }
+.carisma-portal .cw-cc-track__legend b, .carisma-portal .cw-cc-track .cw-track__legend b { font-weight: 600; color: ${A("ink")}; }
+.carisma-portal .cw-cc-lift {
+  position: absolute; top: 11px; height: 6px; border-radius: 999px; opacity: 0.55;
+  background: repeating-linear-gradient(135deg, ${A("jgold")} 0 3px, transparent 3px 6px);
+}
+.carisma-portal .cw-cc-ov > .cw-cc-unlocks { margin-top: 22px; }
+.carisma-portal .cw-cc-ov > .cw-cc-cond { margin-top: 20px; padding-top: 16px; box-shadow: ${HAIR}; }
+
+/* ── A member who left (W3), then the tail: member number, offers and reminders, leave ── */
+.carisma-portal .cw-circle-left { display: grid; gap: 8px; justify-items: start; align-content: start; }
+.carisma-portal .cw-circle-left .cw-actions { margin-top: 8px; }
+
+.carisma-portal .cw-cc-tail { align-items: stretch; }
+.carisma-portal .cw-cc-tail:not(:has(.cw-circle-prefs)) { grid-template-columns: minmax(0, 1fr); }
+.carisma-portal .cw-cc-member__n { margin-top: 12px; letter-spacing: 0.08em; color: ${A("display")}; }
+.carisma-portal .cw-cc-member > .cw-fine { margin-top: 12px; }
+.carisma-portal .cw-cc-member + .cw-cc-fineprint { margin-top: 18px; padding-top: 18px; box-shadow: ${HAIR}; }
+.carisma-portal .cw-circle-prefs__card { display: grid; margin-top: 6px; }
+.carisma-portal .cw-circle-prefs__row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 14px; padding: 14px 0; }
+.carisma-portal .cw-circle-prefs__row ~ .cw-circle-prefs__row { box-shadow: ${HAIR}; }
+.carisma-portal .cw-circle-prefs__box { width: 22px; height: 22px; margin: 1px 0 0; accent-color: ${A("text")}; cursor: pointer; }
+.carisma-portal .cw-circle-prefs__box:focus-visible { outline: 2px solid ${A("brand")}; outline-offset: 2px; }
 .carisma-portal .cw-circle-prefs__box[disabled] { cursor: progress; opacity: 0.6; }
-.carisma-portal .cw-circle-prefs__label { font-size: 15px; line-height: 22px; color: var(--cw-account-ink); cursor: pointer; }
-.carisma-portal .cw-circle-prefs__note { margin: -6px 0 0 34px; font-size: 13px; line-height: 18px; color: var(--cw-account-muted); }
-.carisma-portal .cw-circle-prefs__msg { font-size: 14px; line-height: 20px; min-height: 0; }
+.carisma-portal .cw-circle-prefs__label { font-size: 15.5px; line-height: 1.5; color: ${A("ink")}; cursor: pointer; }
+.carisma-portal .cw-circle-prefs__note { margin: -6px 0 8px 38px; font-size: 14px; line-height: 1.45; color: ${A("body")}; }
+.carisma-portal .cw-circle-prefs__fine { margin-top: 6px; padding-top: 16px; box-shadow: ${HAIR}; }
+.carisma-portal .cw-circle-prefs__msg { font-size: 14px; line-height: 1.45; }
 .carisma-portal .cw-circle-prefs__msg:empty { display: none; }
-.carisma-portal .cw-circle-prefs__msg--ok { color: var(--cw-account-ok-text); }
-.carisma-portal .cw-circle-prefs__msg--bad { color: var(--cw-account-bad-text); }
-
-/* ── Leave Carisma Circle (W3): quiet, at the very foot ──────────────── */
-.carisma-portal .cw-circle-leave { display: grid; gap: 6px; justify-items: start; padding-top: 24px; border-top: 1px solid var(--cw-account-line); }
-.carisma-portal .cw-circle-leave__btn { color: var(--cw-account-bad-text); }
+.carisma-portal .cw-circle-prefs__card > .cw-circle-prefs__msg:not(:empty) { margin-top: 10px; }
+.carisma-portal .cw-circle-prefs__msg--ok { color: ${A("ok")}; }
+.carisma-portal .cw-circle-prefs__msg--bad { color: ${A("bad")}; }
+.carisma-portal .cw-circle-leave { text-align: center; }
+.carisma-portal .cw-circle-leave__btn { padding: 0; border: 0; background: none; font: inherit; color: ${A("ink")}; cursor: pointer; }
 
 /* ── Circle profile in Details (W4): comfort, birthday, WhatsApp updates ── */
-.carisma-portal .cw-circle-profile { display: grid; gap: 40px; margin-top: 40px; }
-.carisma-portal .cw-circle-profile__card { display: grid; gap: 16px; }
-.carisma-portal .cw-comfort__group { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.carisma-portal .cw-circle-profile { display: grid; gap: 44px; margin-top: 44px; }
+.carisma-portal .cw-circle-profile__card { display: grid; gap: 18px; }
+.carisma-portal .cw-comfort__group { display: grid; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .carisma-portal .cw-comfort__opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .carisma-portal .cw-comfort__opt { position: relative; display: inline-flex; }
 .carisma-portal .cw-comfort__radio { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .carisma-portal .cw-comfort__chip {
-  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px;
-  border: 1px solid var(--cw-account-line-strong); border-radius: 999px;
-  font-size: 14px; line-height: 20px; color: var(--cw-account-ink); background: var(--cw-account-surface);
-  cursor: pointer;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px ${A("field")}; background: ${MIX("g0", 78)};
+  font-size: 15px; line-height: 1.3; color: ${A("ink")}; cursor: pointer; transition: box-shadow 300ms var(--cw-soft);
 }
-.carisma-portal .cw-comfort__radio:checked + .cw-comfort__chip {
-  background: var(--cw-account-accent-fill); color: var(--cw-account-accent-ink); border-color: transparent;
-}
-.carisma-portal .cw-comfort__radio:focus-visible + .cw-comfort__chip { outline: 2px solid var(--cw-account-focus); outline-offset: 2px; }
+.carisma-portal .cw-comfort__chip:hover { box-shadow: inset 0 0 0 1.5px ${A("deep")}; }
+.carisma-portal .cw-comfort__radio:checked + .cw-comfort__chip { background: ${A("metal")}; color: ${A("on-metal")}; box-shadow: 0 10px 20px -14px ${MIX("shadow-color", 60)}; }
+.carisma-portal .cw-comfort__radio:focus-visible + .cw-comfort__chip { outline: 2px solid ${A("brand")}; outline-offset: 2px; }
 .carisma-portal .cw-comfort__radio[disabled] + .cw-comfort__chip { cursor: progress; opacity: 0.6; }
+.carisma-portal .cw-circle-bday .cw-circle__level { font-size: 17px; line-height: 1.35; font-weight: 500; color: ${A("ink")}; }
+.carisma-portal .cw-circle-bday .cw-circle__rule { font-size: 15px; line-height: 1.5; color: ${A("body")}; }
 .carisma-portal .cw-bday__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .carisma-portal .cw-bday__select {
-  min-height: 44px; padding: 0 12px; border: 1px solid var(--cw-account-line-strong); border-radius: var(--cw-account-radius-control);
-  background: var(--cw-account-surface); color: var(--cw-account-ink); font: inherit; font-size: 15px;
+  min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1.5px ${A("field")};
+  background: ${A("g0")}; color: ${A("ink")}; font: inherit; font-size: 15px;
 }
-.carisma-portal .cw-bday__select:focus-visible { outline: 2px solid var(--cw-account-focus); outline-offset: 2px; }
-.carisma-portal .cw-circle-earn__missing { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--cw-account-muted); }
+.carisma-portal .cw-bday__select:focus-visible { outline: 2px solid ${A("brand")}; outline-offset: 2px; }
+.carisma-portal .cw-circle-earn__missing { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: ${A("muted")}; }
 
-/* ── Wallet line ─────────────────────────────────────────────────────── */
-.carisma-portal .cw-strip__note { font-size: 13px; line-height: 18px; color: var(--cw-account-muted); }
+/* ── Wallet line: the Carisma credit card ────────────────────────────── */
+.carisma-portal .cw-cc-wallet { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 26px; align-items: center; }
+.carisma-portal .cw-cc-wallet__fig > .cw-cc-bal { margin-top: 10px; }
+.carisma-portal .cw-cc-wallet__fig > .cw-cc-read { margin-top: 6px; font-size: 15px; }
+.carisma-portal .cw-cc-wallet__fig > .cw-cc-cond { margin-top: 6px; }
 
-@media (max-width: 720px) {
-    .carisma-portal .cw-circle__value { font-size: 34px; }
-}
-
-/* ── ADDENDUM KIT-2: her Circle line under the greeting (board 10) ───── */
-.carisma-portal .cw-head .cc-since { margin-top: 6px; }
-.carisma-portal .cw-head .cc-since b { font-weight: 600; color: var(--cw-account-ink); }
-
-/* ── Circle v2: the account dashboard and the Credit & rewards top ───── */
-/* One track held to the column, or a phone draws the dashboard wider than the screen (WEB-7). */
-.carisma-portal .cc-dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.carisma-portal .cc-dash__panel, .carisma-portal .cc-view__top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.carisma-portal .cc-dash__level, .carisma-portal .cc-view__track { display: grid; align-content: start; row-gap: 16px; padding: 24px;
-  border: 1px solid var(--cw-account-line); border-radius: var(--cw-account-radius); background: var(--cw-account-surface); }
+/* ── Phone (≤ 760): the journey runs down the page, the cards stand alone ── */
 @media (max-width: 760px) {
-  .carisma-portal .cc-dash__panel, .carisma-portal .cc-view__top { grid-template-columns: minmax(0, 1fr); }
-  .carisma-portal .cc-hero > .cc-bal { font-size: 40px; line-height: 46px; }
+  .carisma-portal .cw-cc-jewel--hero { padding: 0; }
+  .carisma-portal .cw-cc-big { align-items: flex-start; }
+  .carisma-portal .cw-cc-big > .cw-cc-read { padding-bottom: 0; }
+  .carisma-portal .cw-cc-heroacts > .cw-tlink { width: 100%; }
+  .carisma-portal .cw-cc-journey__next { font-size: 18px; }
+  .carisma-portal .cw-cc-journey__track { margin-top: 20px; }
+  .carisma-portal .cw-cc-journey__path { left: 6px; right: auto; top: 52px; bottom: 52px; width: 6px; height: auto; }
+  .carisma-portal .cw-cc-journey__fill { width: 6px; right: 0; bottom: auto; height: var(--cw-cc-fill, 0%); }
+  .carisma-portal .cw-cc-stones { grid-template-columns: minmax(0, 1fr); }
+  .carisma-portal .cw-cc-stone { flex-direction: row; align-items: center; text-align: left; gap: 14px; padding: 10px 0; min-height: 96px; }
+  .carisma-portal .cw-cc-stone__node { order: -1; margin: 0; }
+  .carisma-portal .cw-cc-stone__jewel { width: 92px; height: auto; place-items: center; flex: none; }
+  .carisma-portal .cw-cc-stone__text { justify-items: start; margin-top: 0; }
+  .carisma-portal .cw-cc-stone__chip { justify-self: start; }
+  .carisma-portal .cw-cc-cols { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 24px; padding-top: 24px; }
+  .carisma-portal .cw-cc-buys { display: flex; overflow-x: auto; gap: 14px; padding: 0 0 18px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .carisma-portal .cw-cc-buys::-webkit-scrollbar { display: none; }
+  .carisma-portal .cw-cc-buy { flex: none; width: 78%; scroll-snap-align: start; }
+  .carisma-portal .cw-cc-buy__in { box-shadow: 0 14px 22px -18px ${MIX("shadow-color", 45)}, inset 0 0 0 1px ${A("hair")}; }
+  .carisma-portal .cw-cc-buy__fig { height: 170px; }
+  .carisma-portal .cw-cc-earn__end { justify-content: flex-start; }
+  .carisma-portal .cw-cc-earn__fig, .carisma-portal .cw-cc-earn__fig small { text-align: left; }
+  .carisma-portal .cw-circle-act__row .cw-row__actions { justify-content: space-between; }
+  .carisma-portal .cw-cc-ov__top { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 12px; }
+  /* WP7: the approved phone Wallet stacks the credit card centred (jewel, label, figure, reading, terms, link). */
+  .carisma-portal .cw-cc-wallet { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 12px; }
+  .carisma-portal .cw-cc-wallet > .cw-cc-wallet__link { justify-self: center; }
+  .carisma-portal .cw-circle-leave { text-align: left; }
 }
 ${circlePartsCSS(".carisma-portal")}`;
 

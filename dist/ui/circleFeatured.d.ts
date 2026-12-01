@@ -65,6 +65,28 @@ export declare function circleRewardsHTML(items: CircleReward[] | null, balanceP
     title?: string;
     foot?: string;
 }): string;
+/**
+ * How close her balance is to one reward, in percent (the card's mini bar): 100 when the server says she can pay it
+ * (`affordable`), else her balance over its price in points, floored to one decimal and held below 100 (a reward she
+ * cannot take yet never draws a full bar). 0 for no balance, a balance below zero or a reward with no price.
+ */
+export declare function rewardProgressPct(r: Pick<CircleReward, "fromPoints" | "affordable">, balancePoints: number | null): number;
+/** The card's name line: the service's name without the minutes `rewardTitle` adds (the minutes get their own line). */
+export declare function rewardNameText(r: CircleReward): string;
+/** "55 min" under the name, only where `rewardTitle` would add it (the name does not already say its minutes). */
+export declare function rewardMinutesText(r: CircleReward): string;
+/**
+ * Credit & rewards' "What your credit buys" (the approved canvas's photo cards): Yours now / Next up / One day as
+ * `circleRewardsHTML` picks them, each with its photo (or the designed no-photo card, D8), the name, the minutes, a
+ * mini bar of how close her balance is (`rewardProgressPct`), the price or "… more credit" line, and the kit's
+ * footnote. Same anchors and hooks as `circleRewardsHTML` (which stays as it is for the sites that use it). "" when
+ * there is nothing to show.
+ */
+export declare function circleRewardCardsHTML(items: CircleReward[] | null, balancePoints: number, opts?: {
+    art?: CircleRewardArt;
+    photo?: CircleRewardPhoto;
+    pointsPerEuro?: number;
+}): string;
 /** The account menu's "Yours now" row: the treatment's photo, its name, what it costs. "" when nothing is affordable. */
 export declare function circleNowRowHTML(items: CircleReward[] | null, art?: CircleRewardArt, photo?: CircleRewardPhoto): string;
 //# sourceMappingURL=circleFeatured.d.ts.map

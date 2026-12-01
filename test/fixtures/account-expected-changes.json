@@ -1,0 +1,209 @@
+{
+ "about": "The ONE reviewed list of intended changes to the member account's links and buttons (account-elevation, WP0). test/account-acceptance.test.mjs and test/account-states.test.mjs fail on any control in test/fixtures/account-golden.json that is gone WITHOUT an entry here. Fields: view (as in the golden: home, refer, booking:u1 ...), world? (full|new; omitted = both), brand? (\"Carisma Spa\" ...; omitted = all three), label and kind exactly as the golden records them, target (the golden's target; a trailing * matches by prefix, for targets that carry the member's code or the brand's message), change: removed | moved | relabelled, to (moved: the view it now lives on, where the test must find it; relabelled: the new label), reason. A removed entry passes whether the control is still there or gone; a moved or relabelled one must be found where it says. An entry that matches no golden control fails the test (no stale entries). A HOOK entry (added 1 Dec 2026, WP4, lead's ruling) has kind \"hook\", target = the hook as the golden records it, no label, change removed | moved (to = the view that must carry it, same world / brand / state).",
+ "changes": [
+  {
+   "view": "refer",
+   "label": "Send by email",
+   "kind": "link",
+   "target": "mailto:?subject=*",
+   "change": "removed",
+   "reason": "CEO 1 Dec 2026"
+  },
+  {
+   "view": "refer",
+   "label": "Text message",
+   "kind": "link",
+   "target": "sms:?&body=*",
+   "change": "removed",
+   "reason": "CEO 1 Dec 2026"
+  },
+  {
+   "view": "refer",
+   "label": "More ways to share",
+   "kind": "button",
+   "target": "data-cw-refer-share*",
+   "change": "removed",
+   "reason": "CEO 1 Dec 2026"
+  },
+  {
+   "view": "home",
+   "label": "See all",
+   "kind": "link",
+   "target": "/account/rewards",
+   "change": "removed",
+   "reason": "WP4 1 Dec 2026: the Overview's three activity rows left for Credit & rewards (the full Activity with Show more); the Overview card keeps its 'Credit & rewards' link to /account/rewards"
+  },
+  {
+   "view": "home",
+   "label": "See my Carisma credit",
+   "kind": "link",
+   "target": "/account/rewards#rewards",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: the approved Overview card has no button; the kit's one action stays on the Credit & rewards hero"
+  },
+  {
+   "view": "home",
+   "label": "Book a visit",
+   "kind": "link",
+   "target": "/book",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: the approved Overview card has no button; the kit's one action (here Book a visit, when her credit pays no featured treatment) stays on the Credit & rewards hero"
+  },
+  {
+   "view": "rewards",
+   "label": "See all five levels",
+   "kind": "link",
+   "target": "#levels",
+   "change": "removed",
+   "reason": "WP4 1 Dec 2026: the level journey IS #levels on this page (it replaced the right column and the 'All five levels' list); a link to itself has nothing to show"
+  },
+  {
+   "view": "wallet",
+   "label": "Carisma credit €73.90 · 1,478 points For one whole treatment that earns points at Carisma Spa, Aesthetics and Slimming",
+   "kind": "link",
+   "target": "/account/rewards",
+   "change": "relabelled",
+   "to": "Credit & rewards",
+   "reason": "WP4 1 Dec 2026: the whole-strip link became the credit card's 'Credit & rewards' link (same target, same data-cw-qc / data-cw-circle=\"wallet\" hooks); the card's words stay beside it, its conditions now carry Terms (a link cannot sit inside a link)"
+  },
+  {
+   "view": "wallet",
+   "label": "Carisma credit €7.50 · 150 points For one whole treatment that earns points at Carisma Spa, Aesthetics and Slimming",
+   "kind": "link",
+   "target": "/account/rewards",
+   "change": "relabelled",
+   "to": "Credit & rewards",
+   "reason": "WP4 1 Dec 2026: the whole-strip link became the credit card's 'Credit & rewards' link (same target, same data-cw-qc / data-cw-circle=\"wallet\" hooks); the card's words stay beside it, its conditions now carry Terms (a link cannot sit inside a link)"
+  },
+  {
+   "view": "wallet",
+   "label": "Carisma credit €1.50 · 30 points For one whole treatment that earns points at Carisma Spa, Aesthetics and Slimming",
+   "kind": "link",
+   "target": "/account/rewards",
+   "change": "relabelled",
+   "to": "Credit & rewards",
+   "reason": "WP4 1 Dec 2026: the whole-strip link became the credit card's 'Credit & rewards' link (same target, same data-cw-qc / data-cw-circle=\"wallet\" hooks); the card's words stay beside it, its conditions now carry Terms (a link cannot sit inside a link)"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle=\"rewards\"]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle=\"earn-cards\"]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle=\"activity\"]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle=\"saved\"]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle-way]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle-copy-msg]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle-activity]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-act]",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "#cw-circle-rewards-title",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "#cw-circle-more-title",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "#cw-circle-act-title",
+   "change": "moved",
+   "to": "rewards",
+   "reason": "WP4 1 Dec 2026: what credit buys, ways to earn and activity left the Overview for Credit & rewards (brief WP4); the block carries this hook there"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle-slot=\"ov-rewards\"]",
+   "change": "removed",
+   "reason": "WP4 1 Dec 2026: the Overview-only slot of a block that left the Overview; its only readers are browser.ts fillOverviewExtras / the ov-earn status fill, which now find nothing (dead code listed for the browser.ts owner in wp4-log.md)"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle-slot=\"ov-earn\"]",
+   "change": "removed",
+   "reason": "WP4 1 Dec 2026: the Overview-only slot of a block that left the Overview; its only readers are browser.ts fillOverviewExtras / the ov-earn status fill, which now find nothing (dead code listed for the browser.ts owner in wp4-log.md)"
+  },
+  {
+   "view": "home",
+   "kind": "hook",
+   "target": "[data-cw-circle-slot=\"ov-activity\"]",
+   "change": "removed",
+   "reason": "WP4 1 Dec 2026: the Overview-only slot of a block that left the Overview; its only readers are browser.ts fillOverviewExtras / the ov-earn status fill, which now find nothing (dead code listed for the browser.ts owner in wp4-log.md)"
+  },
+  {
+   "view": "home",
+   "world": "full",
+   "label": "Your wallet €85.00 credit · 2 gift cards · 12 of 12 sessions left",
+   "kind": "link",
+   "target": "/account/wallet",
+   "change": "relabelled",
+   "to": "Wallet",
+   "reason": "WP2 (account-elevation): Overview's one-line wallet strip becomes the approved wallet card (total, balance, gift cards, packages summed across all of them per D6, soonest expiry); its link to /account/wallet is the card's 'Wallet' link, the figures sit in the card above it"
+  }
+ ]
+}

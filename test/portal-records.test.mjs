@@ -49,8 +49,12 @@ test("Available to spend is credit plus gift-card balances — packages are sess
   // A spent (or corrupt negative) card never subtracts.
   assert.equal(walletTotal(buildWalletModel({ giftCards: [{ balance: -20 }], credit: 10 })), 10);
   const html = walletHTML(m);
-  assert.match(text(html), /Available to spend €285\.00/);
-  assert.match(text(html), /Credit €85\.00 · 2 gift cards · 1 package/);
+  // account-elevation: the figure's words are the approved "in balance and gift cards" (was "Available to spend").
+  assert.match(text(html), /€285\.00 in balance and gift cards/);
+  // The breakdown (was the sources line "Credit €85.00 · 2 gift cards · 1 package") is now the hero's tiles:
+  // balance + gift cards add up to the figure; the package shows as sessions, never as money.
+  assert.match(text(html), /Credit €85\.00 2 gift cards €200\.00 Sessions left 4/);
+  assert.doesNotMatch(text(html), /€60\.00 in balance/);
 });
 
 /* The real GET /client/gift-cards card shape (backend ClientGiftCardWalletDTO). */
@@ -78,10 +82,12 @@ test("Available to spend counts credit plus THIS site's gift cards; other brands
   assert.equal(walletTotal(m, "Carisma Aesthetics"), 45);
   assert.equal(walletElsewhere(m, "Carisma Aesthetics"), 65);
   const html = walletHTML(m, { siteBrand: "Carisma Aesthetics" });
-  assert.match(text(html), /Available to spend €45\.00/);
+  assert.match(text(html), /€45\.00 in balance and gift cards/);
   assert.match(text(html), /€65\.00 more on gift cards for other Carisma brands/);
   assert.equal(count(html, /more on gift cards for other Carisma brands/g), 1, "one quiet line");
-  assert.match(html, /class="cw-balance__sources cw-balance__elsewhere"/);
+  assert.match(html, /class="cw-fine cw-balance__elsewhere"/);
+  // The tiles count what the figure counts: this site's balance and its own (and unbranded) cards.
+  assert.match(text(html), /Aesthetics balance €5\.00 2 gift cards €40\.00/);
   // Every card is still listed, each under its own brand.
   assert.equal(count(html, /class="cw-gift[ "]/g), 4);
   for (const brand of ["Carisma Aesthetics", "Carisma Spa", "Carisma Slimming"]) {
@@ -107,7 +113,7 @@ test("with no site brand (a test, an unknown host) the headline keeps the old to
   assert.equal(walletTotal(m), 110);
   assert.equal(walletElsewhere(m), 0);
   const html = walletHTML(m);
-  assert.match(text(html), /Available to spend €110\.00/);
+  assert.match(text(html), /€110\.00 in balance and gift cards/);
   assert.doesNotMatch(html, /more on gift cards for other Carisma brands/);
   // NEGATIVE CONTROL: only this site's cards held ⇒ no "more" line either.
   const own = buildWalletModel({ giftCards: [card("AES0000002", 30, "aesthetics", "Carisma Aesthetics")] });
@@ -116,8 +122,9 @@ test("with no site brand (a test, an unknown host) the headline keeps the old to
 
 test("the wallet page gets the site brand from bodyFor's context", () => {
   const answers = [MIXED_WALLET.giftCards, null, MIXED_WALLET.credit];
-  assert.match(text(bodyFor("wallet", answers, { siteBrand: "Carisma Slimming" })), /Available to spend €40\.00/);
-  assert.match(text(bodyFor("wallet", answers)), /Available to spend €110\.00/);
+  assert.match(text(bodyFor("wallet", answers, { siteBrand: "Carisma Slimming" })), /€40\.00 in balance and gift cards/);
+  assert.match(text(bodyFor("wallet", answers, { siteBrand: "Carisma Slimming" })), /Slimming balance €5\.00/);
+  assert.match(text(bodyFor("wallet", answers)), /€110\.00 in balance and gift cards/);
 });
 
 test("the sources line names only what exists", () => {
@@ -127,8 +134,12 @@ test("the sources line names only what exists", () => {
 
 test("a member holding only package sessions sees no money hero (never '€0.00 available')", () => {
   const html = walletHTML(buildWalletModel({ packages: [{ name: "Six facials", sessionsRemaining: 4, sessionsTotal: 6 }] }));
-  assert.doesNotMatch(html, /Available to spend/);
+  assert.doesNotMatch(html, /in balance and gift cards/);
+  assert.doesNotMatch(html, /€0\.00/);
   assert.match(html, /Six facials/);
+  // The hero still carries the page title and the one tile she has.
+  assert.match(html, /data-cw-hero/);
+  assert.match(text(html), /Sessions left 4/);
 });
 
 test("a gift card shows balance, what it was worth, its expiry and its code", () => {
@@ -140,19 +151,24 @@ test("a gift card shows balance, what it was worth, its expiry and its code", ()
   assert.match(html, /class="cw-gifts" tabindex="0" role="list" aria-label="Gift cards"/);
 });
 
-test("a package meter has one segment per session, filled for each one left", () => {
+test("a package shows one bead per session, filled for each one left, spent ones hollow", () => {
   const html = walletHTML(buildWalletModel(FULL_WALLET));
-  assert.equal(count(html, /cw-meter__seg/g), 6);
-  assert.equal(count(html, /cw-meter__seg is-on/g), 4);
+  assert.equal(count(html, /class="cw-bead[ "]/g), 6);
+  assert.equal(count(html, /class="cw-bead cw-bead--open"/g), 2);
   assert.match(html, /aria-label="4 of 6 sessions left"/);
+  assert.match(text(html), /4 of 6 sessions left/);
   assert.match(text(html), /€60\.00 still to pay/);
   // NEGATIVE CONTROL: nothing owed, no owed line.
   const paid = walletHTML(buildWalletModel({ packages: [{ name: "P", sessionsRemaining: 1, sessionsTotal: 2 }] }));
   assert.doesNotMatch(paid, /still to pay/);
-  // Thirty sessions would be slivers: one bar instead.
+  // More than twelve sessions would wrap into a wall: one mini bar instead, at the share left.
   const big = walletHTML(buildWalletModel({ packages: [{ name: "P", sessionsRemaining: 12, sessionsTotal: 30 }] }));
-  assert.equal(count(big, /cw-meter__seg/g), 0);
-  assert.match(big, /cw-meter--bar/);
+  assert.equal(count(big, /class="cw-bead/g), 0);
+  assert.match(big, /cw-pack__meter--bar/);
+  assert.match(big, /cw-mini__fill" style="width:40%"/);
+  // Twelve exactly still draws beads (the cap is inclusive).
+  const twelve = walletHTML(buildWalletModel({ packages: [{ name: "P", sessionsRemaining: 9, sessionsTotal: 12 }] }));
+  assert.equal(count(twelve, /class="cw-bead[ "]/g), 12);
 });
 
 test("an empty wallet uses the empty pattern with a quiet gift-card door, never a primary", () => {
@@ -184,7 +200,7 @@ const STATEMENT = {
 
 test("owed: a warn summary, and every owed row carries its OWN pay button — never a combined one", () => {
   const html = statementHTML(buildStatementModel(STATEMENT));
-  assert.match(text(html), /€75\.00 to pay 2 items/);
+  assert.match(text(html), /€75\.00 to pay · 2 items · Prices include VAT/);
   assert.equal(count(html, /data-cw-action="pay"/g), 2);
   assert.match(html, /data-cw-action="pay" data-cw-appt="u2"/);
   assert.match(html, /data-cw-action="pay" data-cw-appt="p3"/);
@@ -243,9 +259,12 @@ test("a document shows its title without the extension, a file tile, and opens s
     ] }),
   );
   assert.match(html, /cw-doc__title">Laser consent form</);
-  assert.match(html, /<span>PDF<\/span>/);
-  assert.match(html, /<span>IMG<\/span>/);
-  assert.match(text(html), /14 Sept 2026 · Consent form/);
+  // The file's kind moved from the tile into the line under the name (the tile is the document icon now).
+  assert.match(text(html), /14 Sept 2026 · Consent form · PDF/);
+  assert.match(text(html), /10 Sept 2026 · IMG/);
+  assert.equal(count(html, /class="cw-ico"/g), 2);
+  // The count under the title.
+  assert.match(text(html), /Your documents 2 documents/);
   assert.equal(count(html, /target="_blank" rel="noreferrer"/g), 2);
 });
 
@@ -327,10 +346,14 @@ test("every record view masks personal values and uses the new root, not the leg
   }
 });
 
-test("the records sheet retires the legacy wrapper and paints cards from card-bg / card-ink", () => {
+test("the records sheet retires the legacy wrapper, draws the membership card in the brand's metal, gift cards as keepsakes", () => {
   assert.match(PORTAL_RECORDS_CSS, /\.carisma-portal \.cw-legacy:has\(> \.cw-rec\) \{ display: contents; \}/);
-  assert.match(PORTAL_RECORDS_CSS, /var\(--cw-account-card-bg\)/);
-  assert.match(PORTAL_RECORDS_CSS, /var\(--cw-account-card-ink\)/);
+  // account-elevation: the two objects moved off card-bg / card-ink onto the new tokens.
+  const mcard = PORTAL_RECORDS_CSS.slice(PORTAL_RECORDS_CSS.indexOf(".carisma-portal .cw-mcard {"));
+  assert.match(mcard.slice(0, mcard.indexOf("}")), /background: var\(--cw-acct2-metal\)/);
+  assert.match(mcard.slice(0, mcard.indexOf("}")), /color: var\(--cw-acct2-on-metal\)/);
+  assert.match(walletHTML(buildWalletModel(FULL_WALLET)), /class="cw-gift cw-keepsake cw-keepsake--card"/);
+  // The phone's gift cards are a snap row.
   assert.match(PORTAL_RECORDS_CSS, /scroll-snap-type: x mandatory/);
 });
 

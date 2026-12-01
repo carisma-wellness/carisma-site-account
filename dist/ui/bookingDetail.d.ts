@@ -127,11 +127,12 @@ export interface BookingViewParts {
     body: string;
 }
 /**
- * The page, in the three pieces the shell takes. The shell's own h1 IS the
- * treatment — so "focus the h1 after a change" lands on the right words.
+ * The page, in the three pieces the shell takes. account-elevation: the body draws its own hero band, whose h1 IS
+ * the treatment (so "focus the h1 after a change" lands on the right words) and which carries the back link; the
+ * shell then draws no head. `title` / `lede` keep their meaning for hosts that read them.
  */
 export declare function bookingViewParts(m: BookingDetailModel, o?: BookingRenderOptions): BookingViewParts;
-/** The skeleton for one booking: the lockup, the facts and the money card, in place. */
+/** The skeleton for one booking: the facts card and the policy card, in place (the shell's head says "Your booking"). */
 export declare function bookingSkeletonHTML(): string;
 /** The whole page, in the portal shell. Kept for hosts and tests that render it server-side. */
 export declare function bookingDetailHTML(m: BookingDetailModel, o?: BookingRenderOptions, shell?: {

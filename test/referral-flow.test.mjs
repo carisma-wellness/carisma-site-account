@@ -25,7 +25,9 @@ import {
   referralGiftSavedLine,
   REFERRAL_FLOW_MARKER,
 } from "../dist/ui/index.js";
-import { PORTAL_RECORDS_CSS } from "../dist/ui/styles/index.js";
+import { PORTAL_RECORDS_CSS as RECORDS_ONLY_CSS, PORTAL_REFER_CSS } from "../dist/ui/styles/index.js";
+// WP1 (account-elevation): the Refer rules are their own sheet now, emitted right after the records sheet.
+const PORTAL_RECORDS_CSS = RECORDS_ONLY_CSS + "\n" + PORTAL_REFER_CSS;
 import { isAllowed } from "../dist/index.js";
 
 const decode = (s) =>
@@ -128,14 +130,16 @@ test("the hub: this site's brand first, a panel per brand, every way to share se
   // Only the first panel is visible; the switch names each brand.
   assert.equal((html.match(/data-cw-refer-panel="[a-z]+"[^>]*hidden/g) || []).length, 2);
   assert.match(html, /data-cw-refer-tab="aesthetics"/);
-  // WhatsApp, text, email and native share all carry the warm message ending in the link.
+  // Share on WhatsApp carries the warm message ending in the link, and is the panel's one filled button.
   const spaPanel = html.slice(html.indexOf('data-cw-refer-panel="spa"'), html.indexOf('data-cw-refer-panel="aesthetics"'));
   const wa = decodeURIComponent(decode(/href="https:\/\/wa\.me\/\?text=([^"]+)"/.exec(spaPanel)[1]));
   assert.match(wa, /^I've been going to Carisma Spa.*with my link: https:\/\/www\.carismaspa\.com\/r\/NPAAD04J$/);
-  const sms = decodeURIComponent(decode(/href="sms:\?&amp;body=([^"]+)"/.exec(spaPanel)[1]));
-  assert.equal(sms, wa);
-  assert.match(decode(spaPanel), /mailto:\?subject=%E2%82%AC20%20off%20your%20first%20visit%20at%20Carisma%20Spa&body=/);
-  assert.match(decode(spaPanel), /data-cw-refer-share[^>]*data-cw-refer-text="I've been going to Carisma Spa[^"]*\/r\/NPAAD04J"/);
+  assert.equal((spaPanel.match(/cw-btn--primary/g) || []).length, 1);
+  assert.match(spaPanel, /class="cw-btn cw-btn--primary[^"]*"[^>]*data-cw-refer-way="whatsapp"/);
+  // CEO 1 Dec 2026: email, text message and "More ways to share" are gone; WhatsApp and the two copies stay.
+  assert.doesNotMatch(html, /sms:|mailto:|data-cw-refer-share|Send by email|Text message|More ways to share/);
+  // The message as the friend reads it, and the typed code.
+  assert.match(text(spaPanel), /What they'll get I've been going to Carisma Spa.*\/r\/NPAAD04J Or they type your code when they pay NPAAD04J/);
   // Copy link copies the BARE url (the one place a bare link is right); Copy message copies the sentence.
   assert.match(spaPanel, /data-cw-refer-copy="https:\/\/www\.carismaspa\.com\/r\/NPAAD04J"/);
   assert.match(decode(spaPanel), /data-cw-refer-copy="I've been going to Carisma Spa/);
@@ -146,7 +150,11 @@ test("the hub: this site's brand first, a panel per brand, every way to share se
 test("ladder: qualified friends count, the earned sum is the API's ladder; no ladder → reward words, no typed numbers", () => {
   const m = buildReferModel(ME, SPA);
   assert.equal(m.qualified, 1);
-  assert.match(text(referHTML(m)), /1 of 3 friends €20 yours/);
+  assert.equal(m.rewarded, 1);
+  const t0 = text(referHTML(m));
+  // One reward card per step, the running total large with the kit's totals wording, and its state.
+  assert.match(t0, /Your rewards 1 of 3 friends One more friend takes you to €50 in total/);
+  assert.match(t0, /1st friend Yours €20 for your first friend 2nd friend Next €50 in total for two 3rd friend €100 in total for three/);
   const bare = buildReferModel(ME, { siteBrand: "Carisma Spa", siteOrigin: "https://www.carismaspa.com" });
   const t = text(referHTML(bare));
   assert.doesNotMatch(t, /Get up to|of 3 friends/);
@@ -156,7 +164,8 @@ test("ladder: qualified friends count, the earned sum is the API's ladder; no la
 test("friends: a claimed friend shows her first name, 'Joined, not booked' and Remind (a WhatsApp the member sends)", () => {
   const html = referHTML(buildReferModel(ME, SPA));
   const t = text(html);
-  assert.match(t, /Nina N\. Joined, not booked/);
+  // The row reads name, brand, state (the brand line sits under the name since the 1 Dec rebuild).
+  assert.match(t, /Nina N\. Carisma Spa Joined, not booked/);
   const remind = /data-cw-refer-remind href="([^"]+)"/.exec(html);
   assert.ok(remind, "Remind is there");
   const msg = decodeURIComponent(decode(remind[1]).replace("https://wa.me/?text=", ""));
@@ -256,4 +265,95 @@ test("the gift line says the amount when it is known, and never invents one", ()
   assert.equal(referralGiftSavedLine(null), "Your gift will be saved to your account.");
   assert.equal(referralGiftSavedLine(0), "Your gift will be saved to your account.");
   assert.equal(referralGiftSavedLine(-500), "Your gift will be saved to your account.");
+});
+
+/* ── Account elevation (WP5, 1 Dec 2026): the new page ─────────────────── */
+
+const withFriends = (statuses, extra = {}) => {
+  const body = structuredClone(ME);
+  body.data.friends = statuses.map((status, i) => ({ id: `x${i}`, friendInitial: `${"ABCDEFG"[i]}.`, friendFirstName: null, brandName: "Carisma Spa", brandKey: "spa", status }));
+  Object.assign(body.data, extra);
+  return body;
+};
+
+test("the ladder: Yours, On its way, Next from the friends read; the path runs to the last step reached", () => {
+  const html = referHTML(buildReferModel(withFriends(["rewarded", "on_its_way"]), SPA));
+  const steps = [...html.matchAll(/cw-refer__step cw-refer__step--([a-z]+)/g)].map((x) => x[1]);
+  assert.deepEqual(steps, ["won", "way", "next"]);
+  assert.match(html, /style="--cw-refer-n:3;--cw-refer-d:2"/);
+  assert.match(text(html), /2 of 3 friends One more friend takes you to €100 in total/);
+  // All three reached: no "one more" line, no Next.
+  const full = referHTML(buildReferModel(withFriends(["rewarded", "rewarded", "on_its_way"]), SPA));
+  assert.doesNotMatch(text(full), /One more friend/);
+  assert.deepEqual([...full.matchAll(/cw-refer__step--([a-z]+)/g)].map((x) => x[1]), ["won", "won", "way"]);
+  // NEGATIVE CONTROL: no friend yet → the first step is Next, the rest have no chip, the path is empty.
+  const none = referHTML(buildReferModel(withFriends([]), SPA));
+  assert.deepEqual([...none.matchAll(/cw-refer__step--([a-z]+)/g)].map((x) => x[1]), ["next", "later", "later"]);
+  assert.match(text(none), /0 of 3 friends/);
+  // WP7: before the first friend counts, the "one more friend" caption is left out (it read odd at €20 "in total").
+  assert.doesNotMatch(text(none), /One more friend/);
+  // A joined (booked, not yet qualified) friend does not move the ladder.
+  assert.match(referHTML(buildReferModel(withFriends(["joined"]), SPA)), /--cw-refer-d:0/);
+});
+
+test("the ladder footer: Yours = vouchers still to spend, On its way = the pending sum, both from the rewards read", () => {
+  const body = withFriends(["rewarded", "on_its_way"], {
+    rewards: [{ giftCardId: "g1", code: "RWD1", brandName: "Carisma Spa", amountCents: 2000, balanceCents: 1500, expiresOn: "2099-03-23", status: "active" }],
+    pendingRewardsCents: 3000,
+  });
+  const html = referHTML(buildReferModel(body, SPA));
+  assert.match(text(html), /Yours €15\.00 On its way €30\.00 For friends new to Carisma Spa, 18 or over\. You're rewarded after their first paid visit\. Terms/);
+  assert.match(html, /href="https:\/\/www\.carismaspa\.com\/referral-terms">Terms</);
+  assert.match(html, /RWD1/, "the referral-reward card is listed with the ladder");
+  assert.equal((html.match(/For friends new to/g) || []).length, 1, "the terms line once, in the footer");
+  // NEGATIVE CONTROL: nothing earned and nothing pending → no €0.00 figures, the terms stay.
+  const zero = text(referHTML(buildReferModel(withFriends([]), SPA)));
+  assert.doesNotMatch(zero, /€0\.00/);
+  assert.match(zero, /For friends new to Carisma Spa/);
+});
+
+test("no ladder from the mount: the kit's reward sentence and its 'on its way' line, the terms at the foot", () => {
+  const body = withFriends(["on_its_way"], { pendingRewardsCents: 2000 });
+  const html = referHTML(buildReferModel(body, { siteBrand: "Carisma Spa", siteOrigin: "https://www.carismaspa.com" }));
+  const t = text(html);
+  assert.doesNotMatch(html, /cw-refer__ladder|cw-refer__step/);
+  assert.match(t, /you get €20 voucher for you\./);
+  assert.match(t, /€20\.00 on its way/);
+  assert.match(t, /For friends new to Carisma Spa/);
+});
+
+test("the hero: one h1 with the headline, the invitation keepsake from the member's own name and the API's offer", () => {
+  const html = referHTML(buildReferModel(ME, { ...SPA, memberName: "Mert Gulen" }));
+  assert.equal((html.match(/<h1\b/g) || []).length, 1);
+  assert.match(html, /data-cw-hero/);
+  assert.match(text(html), /Give €20\. Get up to €100\./);
+  const invite = html.slice(html.indexOf("cw-refer__invite"), html.indexOf("data-cw-refer=\"hub\""));
+  assert.match(text(invite), /A gift from Mert €20 off your first visit of €50 or more at Carisma Spa Your code NPAAD04J/);
+  // NEGATIVE CONTROLS: no name → no invented one; the lead brand blocked → no invitation at all.
+  assert.match(text(referHTML(buildReferModel(ME, SPA))), /A gift for your friend/);
+  assert.doesNotMatch(referHTML(buildReferModel(ME, SPA)), /A gift from/);
+  const blocked = structuredClone(ME);
+  blocked.data.programmes[1] = prog("spa", "Carisma Spa", { canRefer: false, referBlockedText: "Not yet." });
+  assert.doesNotMatch(referHTML(buildReferModel(blocked, SPA)), /cw-refer__invite/);
+});
+
+test("friends are ledger rows: initial disc, name, brand, chip; Remind outlined; no old document classes", () => {
+  const html = referHTML(buildReferModel(ME, SPA));
+  assert.equal((html.match(/class="cw-row cw-refer__friend"/g) || []).length, 3);
+  assert.match(html, /<span class="cw-ava" aria-hidden="true">N<\/span>/);
+  assert.match(html, /class="cw-btn cw-btn--secondary cw-btn--sm cw-refer__remind"/);
+  assert.match(text(html), /S\. Carisma Spa Yours/);
+  assert.doesNotMatch(html, /cw-doc\b|cw-docs|cw-doc__|cw-settled|cw-mnote/);
+  // The paused page uses the parts too.
+  const paused = structuredClone(ME);
+  paused.data.programmes = [];
+  assert.match(referHTML(buildReferModel(paused, SPA)), /cw-card cw-refer__paused/);
+});
+
+test("the stylesheet: no flex-basis on the phone's Copy link, the ladder in tokens only, no old document rules left", () => {
+  const css = PORTAL_REFER_CSS;
+  assert.doesNotMatch(css, /cw-refer__share|flex:\s*1 1 100%/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+  assert.doesNotMatch(RECORDS_ONLY_CSS, /\.cw-docs\b|\.cw-doc\s*\{|\.cw-doc__main|\.cw-doc__meta|\.cw-settled(?![-\w])|\.cw-settled__/);
+  for (const at of css.match(/@media[^{]+/g) || []) assert.match(at, /max-width: 760px|1024px|1023\.98px/, at);
 });

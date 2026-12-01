@@ -5,8 +5,8 @@
  * Both are a native `<dialog>` opened with `showModal()` — the browser gives
  * us the focus trap, Esc, the top layer and `inert` behind it for free — and
  * both are appended INSIDE `.carisma-portal`, so they inherit the brand's
- * `--cw-account-*` tokens through the ordinary cascade even while they sit in
- * the top layer.
+ * `--cw-acct2-*` tokens through the ordinary cascade even while they sit in
+ * the top layer. Their look: `styles/dialogs.ts` (account-elevation WP6).
  *
  * This file is pure: labels, the day strip, the time grouping and the HTML.
  * browser.ts owns the listeners. Nothing here decides whether a booking may
@@ -353,7 +353,9 @@ function choiceChipsHTML(attr, label, choices, selected) {
         return "";
     return (`<div class="cw-pack-venues" role="group" aria-label="${escapeHtml(label)}">` +
         choices
-            .map((c) => `<button type="button" class="cw-btn cw-btn--sm ${c.key === selected ? "cw-btn--primary" : "cw-btn--secondary"}" ` +
+            .map((c) => 
+        // A switch, never a second filled button: the sheet's one primary is "Book this session" (WP6).
+        `<button type="button" class="cw-btn cw-btn--sm cw-btn--secondary cw-pk-choice${c.key === selected ? " is-on" : ""}" ` +
             `${attr}="${escapeHtml(c.key)}" aria-pressed="${c.key === selected ? "true" : "false"}" ${M}>${escapeHtml(c.label)}</button>`)
             .join("") +
         `</div>`);
