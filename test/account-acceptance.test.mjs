@@ -84,13 +84,29 @@ test("the expected-changes file is well formed and every entry names a control t
   for (const x of changes) {
     const id = JSON.stringify(x);
     assert.ok(names.has(x.view), `unknown view: ${id}`);
-    assert.ok(["link", "button"].includes(x.kind), `kind: ${id}`);
+    assert.ok(["link", "button", "hook"].includes(x.kind), `kind: ${id}`);
+    assert.ok(typeof x.reason === "string" && x.reason.trim(), `reason: ${id}`);
+    if (x.kind === "hook") {
+      // A hook entry: the hook as the golden records it; only "removed" or "moved" (a hook has no label to relabel).
+      assert.ok(["removed", "moved"].includes(x.change), `a hook is removed or moved: ${id}`);
+      assert.ok(typeof x.target === "string" && x.target && !("label" in x), `hook target, no label: ${id}`);
+      if (x.change === "moved") assert.ok(names.has(x.to), `a moved hook names the view it moved to: ${id}`);
+      const hits = [
+        ...H.cells().filter((cell) => golden.cells[H.cellKey(cell)].hooks.some((h) => H.hookChangeFor([x], cell, h).length)),
+        ...H.stateCells().filter((cell) => golden.states[H.cellKey(cell)]?.hooks.some((h) => H.hookChangeFor([x], cell, h).length)),
+      ];
+      assert.ok(hits.length > 0, `stale entry, it matches no hook in the golden: ${id}`);
+      continue;
+    }
     assert.ok(["removed", "moved", "relabelled"].includes(x.change), `change: ${id}`);
     assert.ok(typeof x.label === "string" && x.label && typeof x.target === "string" && x.target, `label/target: ${id}`);
-    assert.ok(typeof x.reason === "string" && x.reason.trim(), `reason: ${id}`);
     if (x.change === "moved") assert.ok(names.has(x.to), `a moved entry names the view it moved to: ${id}`);
     if (x.change === "relabelled") assert.ok(typeof x.to === "string" && x.to.trim(), `a relabelled entry names the new label: ${id}`);
-    const hits = H.cells().filter((cell) => golden.cells[H.cellKey(cell)].items.some((g) => H.changeFor([x], cell, g).length));
+    // The states test reads this same file: an entry may name a control only a state draws (credit under €5).
+    const hits = [
+      ...H.cells().filter((cell) => golden.cells[H.cellKey(cell)].items.some((g) => H.changeFor([x], cell, g).length)),
+      ...H.stateCells().filter((cell) => golden.states[H.cellKey(cell)]?.items.some((g) => H.changeFor([x], cell, g).length)),
+    ];
     assert.ok(hits.length > 0, `stale entry, it matches no control in the golden: ${id}`);
   }
 });
@@ -145,4 +161,26 @@ test("NEGATIVE CONTROL: the net catches a lost action, a lost link, a lost hook 
   };
   assert.deepEqual(await moved("reschedule", "home"), [], "moved to a page that has it: allowed");
   assert.ok((await moved("calendar", "documents")).some((l) => l.includes('label="Add to calendar"') && l.includes("moved → documents")), "moved to a page that does not have it: named");
+});
+
+test("NEGATIVE CONTROL: a moved HOOK entry passes only where the hook really is, and an unlisted lost hook still fails", async () => {
+  const cell = { brand: "spa", view: "booking:u1", world: "full" };
+  const g = golden.cells[H.cellKey(cell)];
+  const now = await snap(cell);
+  const hook = '[data-cw-action="reschedule"]';
+  assert.ok(g.hooks.includes(hook), "precondition: the golden has the hook");
+  const cut = { items: now.items, hooks: now.hooks.filter((h) => h !== hook) };
+  const entry = (to, change = "moved") => [{ view: cell.view, kind: "hook", target: hook, change, to, reason: "drill" }];
+  // Spa's Overview also carries Reschedule for u1: moved there, allowed.
+  assert.deepEqual((await H.compareCell(cell, g, cut, entry("home"), lookup)).fails, [], "moved to a page that has it: allowed");
+  // Documents has no Reschedule: the moved hook is named, with the view it was expected on.
+  const bad = (await H.compareCell(cell, g, cut, entry("documents"), lookup)).fails;
+  assert.ok(bad.some((l) => l.includes("MISSING moved hook") && l.includes(`hook=${hook}`) && l.includes("expected on view=documents")), bad.join("\n"));
+  // No entry: the plain miss, as before.
+  const none = (await H.compareCell(cell, g, cut, [], lookup)).fails;
+  assert.ok(none.some((l) => l === `MISSING hook · view=booking:u1 · world=full · brand=Carisma Spa · hook=${hook}`), none.join("\n"));
+  // A hook entry never excuses a CONTROL, and a removed hook entry still lets the control's own miss fail.
+  const noButton = { items: now.items.filter((i) => !(i.wiring && i.wiring["data-cw-action"] === "reschedule")), hooks: cut.hooks };
+  const r = (await H.compareCell(cell, g, noButton, entry(undefined, "removed"), lookup)).fails;
+  assert.ok(r.some((l) => l.includes('label="Reschedule"')), r.join("\n"));
 });
