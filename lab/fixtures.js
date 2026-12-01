@@ -7,7 +7,7 @@
  * says it does: a booking "3 days out" is reschedulable, one "tomorrow 09:00"
  * may or may not be, one "in 5 hours" never is.
  */
-import { loyaltyMe, loyaltySummary, loyaltyRewards, loyaltyActivity, loyaltyPerks, loyaltyPreferences, referralsMe } from "./circle-fixtures.js";
+import { loyaltyMe, loyaltySummary, loyaltyRewards, loyaltyActivity, loyaltyPerks, loyaltyPreferences, referralsMe, loyaltyLeavePreview, loyaltyLeft, pointsBookingsFor } from "./circle-fixtures.js";
 
 /** The recorded staging Circle answers (read-only, test/fixtures), the base every Circle world is built on. */
 const STAGING = await fetch("/test/fixtures/circle-staging-2026-11-19.json").then((r) => (r.ok ? r.json() : null), () => null);
@@ -171,6 +171,9 @@ const SLOTS = (date) => {
   };
 };
 
+/** Two therapists for the reschedule picker's "Who would you like to see?" (fx "staff"). Lab names only. */
+export const STAFF = [{ id: "st-maria", firstName: "Maria", lastName: "Borg" }, { id: "st-anna", firstName: "Anna", lastName: "Vella" }];
+
 /** Which wallets this lab brand "has configured" — Spa has both, the rest none. */
 const labBrand = () => (typeof document !== "undefined" && document.body && document.body.dataset.labBrand) || "";
 
@@ -178,9 +181,19 @@ const labBrand = () => (typeof document !== "undefined" && document.body && docu
  * state = "full" | "empty" | "error" | "slow" | "paused" | "taken" — the lab's original states.
  * world = "full" | "new" — the Circle-era worlds (account-elevation 2026-12-01); "new" = Level 1, nothing booked.
  * status = the brand's LIVE public Circle status (levels, referral ladder), handed in by the server.
+ * fx = the sheets' switches (account-elevation WP6), each off by default so every other page reads as before:
+ *   "taken"        a reschedule is refused 409 (someone else took the time; same as state "taken")
+ *   "leave"        GET /client/loyalty/leave answers what leaving gives up; POST leaves, and later reads say "left"
+ *   "points-back"  booking u1 was paid with points that come back if cancelled now
+ *   "points-lost"  booking u1 was paid with points that are lost if cancelled now
+ *   "write-fails"  every write (POST / PATCH) answers 503: the failure toast
+ *   "staff"        GET /client/booking/staff lists two therapists (the lab's bookings carry no staffId, so the
+ *                  reschedule picker asks "Who would you like to see?" first; without it the list is empty)
  */
-export function fixtureFetch(state = "full", { world = "full", status = null, brand = "" } = {}) {
+export function fixtureFetch(state = "full", { world = "full", status = null, brand = "", fx = [] } = {}) {
   const isNew = world === "new";
+  const FX = new Set(fx);
+  let left = false;
   const me = loyaltyMe(world, status, STAGING);
   const empty = state === "empty";
   const failing = state === "error";
@@ -198,9 +211,15 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
     }
     // A reschedule moves the fixture, so the re-render shows the new time —
     // unless the lab asked for the race ("taken"), where someone else won.
+    if (FX.has("write-fails") && method !== "GET") return fail();
+    if (FX.has("leave") && p === "/client/loyalty/leave") {
+      if (method === "POST") left = true;
+      return ok(method === "POST" || left ? loyaltyLeft() : loyaltyLeavePreview(me));
+    }
+    if (left && (p === "/client/loyalty/me" || p === "/client/loyalty/summary")) return ok(loyaltyLeft());
     const rs = /^\/client\/booking\/appointments\/([^/]+)\/reschedule$/.exec(p);
     if (rs && method === "PATCH") {
-      if (state === "taken") return Promise.resolve(new Response(JSON.stringify({ success: false, message: "SLOT_TAKEN" }), { status: 409 }));
+      if (state === "taken" || FX.has("taken")) return Promise.resolve(new Response(JSON.stringify({ success: false, message: "SLOT_TAKEN" }), { status: 409 }));
       const body = JSON.parse(init.body || "{}");
       const d = DETAIL[rs[1]];
       if (d && body.startTime) {
@@ -230,7 +249,11 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
     if (p === "/client/loyalty/activity") return ok(loyaltyActivity(world));
     if (p === "/client/loyalty/perks") return ok(loyaltyPerks(me, STAGING));
     if (p === "/client/loyalty/preferences") return ok(loyaltyPreferences(status));
-    if (p === "/client/loyalty/points-bookings") return ok({ enabled: true, items: [] });
+    if (p === "/client/loyalty/points-bookings") {
+      if (FX.has("points-back")) return ok(pointsBookingsFor("u1", "RETURN"));
+      if (FX.has("points-lost")) return ok(pointsBookingsFor("u1", "LOSE"));
+      return ok({ enabled: true, items: [] });
+    }
     if (p === "/client/referrals/me") return ok(referralsMe(world, status));
     if (p === "/client/booking/appointments") {
       const f = u.searchParams.get("filter");
@@ -242,6 +265,7 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
     if (m) return DETAIL[m[1]] ? ok(DETAIL[m[1]]) : Promise.resolve(new Response(JSON.stringify({ error: "Appointment not found" }), { status: 404 }));
     if (/cancellation-preview$/.test(p)) return ok({ kind: "LATE_CANCEL", feeAmount: 60, forfeitAmount: 0, chargeAmount: 60, cardLast4: "4242", policyText: "Later cancellations are charged 50%." });
     if (p === "/client/booking/slots") return ok(SLOTS(u.searchParams.get("date")));
+    if (FX.has("staff") && p === "/client/booking/staff") return ok(STAFF);
     if (p === "/client/gift-cards") return ok(empty || isNew ? [] : GIFT_CARDS);
     if (p === "/client/packages") return ok(empty || isNew ? [] : PACKAGES);
     if (p === "/client/credit-balance") return ok({ balance: empty || isNew ? 0 : 85 });

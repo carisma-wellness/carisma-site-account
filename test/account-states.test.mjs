@@ -5,13 +5,19 @@
  * where it went (a page that sends the member away still does), and keep every link, button and hook recorded in
  * test/fixtures/account-golden.json (`states`), so the rebuild cannot silently drop a state.
  *
- * Not produced (no way through the real mount today), see build/wp0-log.md: the membership pause / resume sheet
- * (records.ts buildMembershipModel hard-codes canPause / canResume false), the reschedule "slot taken" race, a
- * medical booking, payment-return notes, toasts, the Slimming strict-listing hold-back with an ineligible visit.
+ * Not produced (no way through the real mount today), see build/wp0-log.md: a medical booking, payment-return
+ * notes, the Slimming strict-listing hold-back with an ineligible visit.
+ *
+ * WP6 (1 Dec 2026) added the sheet states below (test/fixtures/account-dialog-states.mjs, golden
+ * account-golden-dialogs.json, recorded BEFORE the WP6 restyle): the reschedule therapist step, times, review, the
+ * "slot taken" race and the move done (toast), the cancel fee preview and its Circle points line (back / lost), a
+ * package session with a time chosen, the leave sheet with its preview and leaving (toast), the membership pause
+ * sheet (through a TEST-ONLY hooked button: the page never offers Pause, canPause is false) and its failure toast.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as H from "./fixtures/account-render.mjs";
+import * as D from "./fixtures/account-dialog-states.mjs";
 
 const golden = H.readJson(H.GOLDEN_FILE);
 const { changes } = H.readJson(H.CHANGES_FILE);
@@ -73,4 +79,85 @@ test("NEGATIVE CONTROL: a state that loses its only control is named", async () 
   const { fails } = await H.compareCell(cell, g, now, changes, () => null);
   assert.ok(fails.some((l) => l.includes("state=error") && l.includes(`label="${retry.label}"`) && l.includes("data-cw-retry")), fails.join("\n"));
   assert.ok(fails.some((l) => l.includes("hook=[data-cw-retry]")), fails.join("\n"));
+});
+
+/* ── WP6: the sheets (account-golden-dialogs.json) ──────────────────────── */
+
+const dialogGolden = H.readJson(D.DIALOG_GOLDEN_FILE);
+const dialogSnaps = new Map();
+const dialogSnap = (cell) => {
+  const k = H.cellKey(cell);
+  if (!dialogSnaps.has(k)) dialogSnaps.set(k, D.renderDialogCell(cell).then((r) => ({ r, snap: D.dialogSnapshot(r) })));
+  return dialogSnaps.get(k);
+};
+
+test("WP6: the dialog golden holds every sheet state × brand", () => {
+  assert.deepEqual(Object.keys(dialogGolden.states).sort(), D.dialogCells().map(H.cellKey).sort());
+});
+
+test("WP6: every sheet opens, sends nobody anywhere new, and keeps its links, buttons, hooks and every word", async () => {
+  const fails = [];
+  for (const cell of D.dialogCells()) {
+    const where = `view=${cell.view} · state=${cell.state} · brand=${H.BRANDS[cell.brand]}`;
+    const { r, snap } = await dialogSnap(cell);
+    if (r.threw) {
+      fails.push(`THREW · ${where} · ${r.threw}`);
+      continue;
+    }
+    for (const e of r.errors) fails.push(`ERROR · ${where} · ${e.split("\n")[0]}`);
+    const g = dialogGolden.states[H.cellKey(cell)];
+    if (JSON.stringify(snap.navs) !== JSON.stringify(g.navs)) fails.push(`NAVIGATES · ${where} · was ${JSON.stringify(g.navs)} now ${JSON.stringify(snap.navs)}`);
+    fails.push(...(await H.compareCell(cell, g, snap, [], () => null)).fails);
+    if (JSON.stringify(snap.words) !== JSON.stringify(g.words)) {
+      const lost = g.words.filter((w, i, a) => a.slice(0, i).filter((x) => x === w).length >= snap.words.filter((x) => x === w).length);
+      const added = snap.words.filter((w, i, a) => a.slice(0, i).filter((x) => x === w).length >= g.words.filter((x) => x === w).length);
+      fails.push(`WORDS · ${where} · lost ${JSON.stringify(lost)} · added ${JSON.stringify(added)}`);
+    }
+  }
+  assert.equal(fails.length, 0, `${fails.length} problem(s) across the sheets:\n${fails.join("\n")}`);
+});
+
+test("WP6: each sheet state really reached its step in the golden (the clicks drove the real code)", () => {
+  const circleOnBooking = (brand) => brand !== "slimming";
+  for (const brand of Object.keys(H.BRANDS)) {
+    const g = (state, view) => dialogGolden.states[H.cellKey({ brand, view, world: "full", state })];
+    const has = (state, view, hook) => assert.ok(g(state, view).hooks.includes(hook), `${brand} ${state}: ${hook}`);
+    const says = (state, view, text) => {
+      const words = g(state, view).words;
+      for (const w of text.split(" ")) assert.ok(words.includes(w), `${brand} ${state}: "${w}" of "${text}"`);
+    };
+    has("dialog-reschedule-staff", "booking:u1", "[data-cw-rs-staff]");
+    has("dialog-reschedule-times", "booking:u1", "[data-cw-rs-time]");
+    has("dialog-reschedule-review", "booking:u1", "[data-cw-rs-commit]");
+    has("dialog-reschedule-taken", "booking:u1", ".cw-rs-alert");
+    says("dialog-reschedule-taken", "booking:u1", "Someone just took");
+    has("dialog-reschedule-moved", "booking:u1", "[data-cw-toast-action]");
+    says("dialog-reschedule-moved", "booking:u1", "Moved to We've sent you a new confirmation. Update your calendar");
+    has("dialog-cancel-fee", "booking:u3", "[data-cw-cx-commit]");
+    says("dialog-cancel-fee", "booking:u3", "€60.00");
+    if (circleOnBooking(brand)) {
+      says("dialog-cancel-points-back", "booking:u1", "Cancel now and your 1,200 points come back.");
+      says("dialog-cancel-points-lost", "booking:u1", "Points lost if you cancel now Cancelling now loses the 1,200 points on this booking.");
+    }
+    has("dialog-package-book-review", "wallet", "[data-cw-pk-commit]");
+    has("dialog-leave-ready", "rewards", "[data-cw-circle-leave-commit]");
+    has("dialog-leave-ready", "rewards", "[data-cw-circle-forfeit]");
+    says("dialog-leave-done", "rewards", "You have left Carisma Circle.");
+    has("dialog-pause", "membership", "[data-cw-pause-confirm]");
+    has("dialog-pause", "membership", "[data-cw-pause-keep]");
+    has("dialog-pause-failed", "membership", ".cw-status");
+    assert.ok(!g("dialog-pause-failed", "membership").hooks.includes("dialog.cw-dialog"), `${brand}: the pause sheet closed before the failure toast`);
+  }
+});
+
+test("WP6 NEGATIVE CONTROL: a sheet that loses a word or its commit button is named", async () => {
+  const cell = { brand: "spa", view: "booking:u1", world: "full", state: "dialog-reschedule-review" };
+  const g = dialogGolden.states[H.cellKey(cell)];
+  const commit = g.items.find((i) => i.wiring && "data-cw-rs-commit" in i.wiring);
+  assert.ok(commit, "precondition: the review bar offers Move my booking");
+  const now = { items: g.items.filter((i) => i !== commit), hooks: g.hooks.filter((h) => h !== "[data-cw-rs-commit]") };
+  const { fails } = await H.compareCell(cell, g, now, [], () => null);
+  assert.ok(fails.some((l) => l.includes("data-cw-rs-commit") && l.includes(`label="${commit.label}"`)), fails.join("\n"));
+  const words = g.words.filter((w) => w !== "Keep");
+  assert.notEqual(JSON.stringify(words), JSON.stringify(g.words), "precondition: the sheet says Keep current time");
 });
