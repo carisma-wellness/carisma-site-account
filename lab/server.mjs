@@ -101,11 +101,19 @@ function brandFromReferer(req) {
 }
 
 async function proxy(res, url) {
-  const r = await fetch(url);
+  // A brand asset that times out answers 502 (the page logs a failed request) instead of crashing the lab (WP7).
+  // One retry first: the live sites sit behind CloudFront and a cold connect can take longer than undici's 10 s.
+  let r = null;
+  for (let i = 0; i < 2 && !r; i++) r = await fetch(url).catch(() => null);
+  if (!r) {
+    if (!res.headersSent) res.writeHead(502, { "content-type": "text/plain" });
+    return res.end("lab proxy: upstream unreachable");
+  }
   const body = Buffer.from(await r.arrayBuffer());
   res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "max-age=3600" });
   res.end(body);
 }
+process.on("unhandledRejection", (e) => console.warn("[lab] unhandled", String((e && e.message) || e)));
 
 const VIEWS = [
   ["home", "Overview", {}],
