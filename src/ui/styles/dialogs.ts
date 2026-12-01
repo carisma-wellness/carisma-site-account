@@ -324,9 +324,18 @@ export const PORTAL_DIALOGS_CSS = `
 .carisma-portal .cw-dialog .cw-pack-venues { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .carisma-portal .cw-dialog .cw-pack-venues > .cw-btn { letter-spacing: 0.1em; }
 .carisma-portal .cw-dialog .cw-pack-venues > .cw-btn[aria-pressed="true"] {
-  background: ${A("g0")};
+  background: ${A("tint")};
   box-shadow: inset 0 0 0 1.5px ${A("deep")}, 0 6px 14px -8px ${MIX("shadow-color", 60)};
   color: ${A("ink")};
+}
+/* Chosen: the brand diamond before the words (never colour alone). */
+.carisma-portal .cw-dialog .cw-pack-venues > .cw-btn[aria-pressed="true"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: ${A("mark")};
+  transform: rotate(45deg);
 }
 
 /* ── Cancel, leave, pause: the summary card and its lines ────────────── */
