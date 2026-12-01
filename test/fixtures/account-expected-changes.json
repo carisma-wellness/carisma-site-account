@@ -1,0 +1,29 @@
+{
+ "about": "The ONE reviewed list of intended changes to the member account's links and buttons (account-elevation, WP0). test/account-acceptance.test.mjs and test/account-states.test.mjs fail on any control in test/fixtures/account-golden.json that is gone WITHOUT an entry here. Fields: view (as in the golden: home, refer, booking:u1 ...), world? (full|new; omitted = both), brand? (\"Carisma Spa\" ...; omitted = all three), label and kind exactly as the golden records them, target (the golden's target; a trailing * matches by prefix, for targets that carry the member's code or the brand's message), change: removed | moved | relabelled, to (moved: the view it now lives on, where the test must find it; relabelled: the new label), reason. A removed entry passes whether the control is still there or gone; a moved or relabelled one must be found where it says. An entry that matches no golden control fails the test (no stale entries).",
+ "changes": [
+  {
+   "view": "refer",
+   "label": "Send by email",
+   "kind": "link",
+   "target": "mailto:?subject=*",
+   "change": "removed",
+   "reason": "CEO 1 Dec 2026"
+  },
+  {
+   "view": "refer",
+   "label": "Text message",
+   "kind": "link",
+   "target": "sms:?&body=*",
+   "change": "removed",
+   "reason": "CEO 1 Dec 2026"
+  },
+  {
+   "view": "refer",
+   "label": "More ways to share",
+   "kind": "button",
+   "target": "data-cw-refer-share*",
+   "change": "removed",
+   "reason": "CEO 1 Dec 2026"
+  }
+ ]
+}
