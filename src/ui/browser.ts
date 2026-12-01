@@ -3305,9 +3305,9 @@ function confirmPause(mount: MinimalElement, opener: LiveEl, onConfirm: () => vo
       kind: "cancel",
       title: "Pause your membership?",
       body:
-        `<p class="cw-cx-summary">Your membership stays yours, and you can resume it any time from this page.</p>`,
+        `<div class="cw-cx-summary cw-pause__summary"><p class="cw-cx-line">Your membership stays yours, and you can resume it any time from this page.</p></div>`,
       foot:
-        `<div class="cw-rs-review__actions">` +
+        `<div class="cw-cx-actions cw-pause__actions">` +
         `<button type="button" class="cw-btn cw-btn--primary" data-cw-dialog-close data-cw-pause-keep>Keep my membership</button>` +
         `<button type="button" class="cw-btn cw-btn--secondary" data-cw-pause-confirm>Pause membership</button>` +
         `</div>`,

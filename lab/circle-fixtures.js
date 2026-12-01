@@ -268,3 +268,40 @@ export function referralsMe(world, status) {
     rememberedCode: null,
   };
 }
+
+/* ── The sheets (account-elevation WP6): answers the lab had no fixture for ── */
+
+/**
+ * GET /client/loyalty/leave: what leaving would give up, from the member's own credit. No `warning` is sent, so the
+ * kit draws its own sentence (readLeavePreview) rather than a lab-invented one.
+ */
+export function loyaltyLeavePreview(me) {
+  return { enabled: true, left: false, forfeit: { points: me.credit.points, cents: me.credit.cents } };
+}
+
+/** POST /client/loyalty/leave answered, and every member read after it: she has left. */
+export function loyaltyLeft() {
+  return { enabled: true, left: true, leftAt: iso(0), rejoinedAt: null };
+}
+
+/**
+ * GET /client/loyalty/points-bookings with ONE booking paid with points (`verdict` RETURN = in time, LOSE = late),
+ * so the cancel sheet draws its Circle points line. 1,200 points: a lab figure, never a member's.
+ */
+export function pointsBookingsFor(appointmentId, verdict) {
+  return {
+    enabled: true,
+    items: [
+      {
+        appointmentId,
+        spendId: `lab-spend-${appointmentId}`,
+        kind: "POINTS",
+        points: 1200,
+        status: "BOOKED",
+        ifCancelledNow: verdict,
+        keepsPoints: verdict === "LOSE" ? 1200 : 0,
+        freeCancelUntil: verdict === "LOSE" ? iso(-0.1) : iso(2),
+      },
+    ],
+  };
+}

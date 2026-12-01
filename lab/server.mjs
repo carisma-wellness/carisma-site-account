@@ -10,7 +10,12 @@
  *
  * Pages:  /                         gallery of every view × state × brand
  *         /p?brand=slimming&view=booking&id=u1&state=full
- *         /p?...&open=reschedule    opens the reschedule picker after mount
+ *         /p?...&open=reschedule    opens the reschedule picker after mount; the other sheets (account-elevation
+ *                                   WP6, OPEN_STEPS below): reschedule-times | -review | -taken | -moved
+ *                                   (booking u1), cancel (u1 free, u3 fee) | cancel-points-back | cancel-points-lost
+ *                                   (u1), package-book | package-book-review (wallet), leave | leave-failed |
+ *                                   leave-done (rewards), pause | pause-failed (membership: a LAB-ONLY hooked
+ *                                   button, the page never offers Pause today). &fx=a,b adds fixture switches.
  *         /p?brand=spa&view=rewards&world=new   Circle-era worlds (full | new), views rewards + refer
  *         /p?...&tokens=lab         adds the old lab/brand-tokens.css stand-in (off by default: the live
  *                                   sites' own CSS now carries the real --cw-account-* tokens)
@@ -112,6 +117,21 @@ const VIEWS = [
   ["booking", "Booking · completed", { id: "p1" }],
   ["booking", "Booking · missed, fee owed", { id: "p3" }],
   ["booking", "Booking · reschedule picker open", { id: "u1", open: "reschedule" }],
+  ["booking", "Sheet · reschedule, times (after the therapist)", { id: "u1", open: "reschedule-times" }],
+  ["booking", "Sheet · reschedule, time chosen", { id: "u1", open: "reschedule-review" }],
+  ["booking", "Sheet · reschedule, time just taken", { id: "u1", open: "reschedule-taken" }],
+  ["booking", "Sheet · reschedule done (toast)", { id: "u1", open: "reschedule-moved" }],
+  ["booking", "Sheet · cancel, free", { id: "u1", open: "cancel" }],
+  ["booking", "Sheet · cancel, fee", { id: "u3", open: "cancel" }],
+  ["booking", "Sheet · cancel, points come back", { id: "u1", open: "cancel-points-back" }],
+  ["booking", "Sheet · cancel, points lost", { id: "u1", open: "cancel-points-lost" }],
+  ["wallet", "Sheet · book a package session", { open: "package-book-review" }],
+  ["wallet", "Sheet · package with treatment + venue choices", { open: "package-book-choices" }],
+  ["rewards", "Sheet · leave Carisma Circle", { open: "leave" }],
+  ["rewards", "Sheet · leave, preview failed", { open: "leave-failed" }],
+  ["rewards", "Sheet · left (toast)", { open: "leave-done" }],
+  ["membership", "Sheet · pause membership (lab-only button)", { open: "pause" }],
+  ["membership", "Sheet · pause failed (toast)", { open: "pause-failed" }],
   ["booking", "Booking · not found", { id: "gone" }],
   ["wallet", "Wallet", {}],
   ["membership", "Membership · active", {}],
@@ -134,6 +154,47 @@ const VIEWS = [
   ["rewards", "Credit & rewards · Level 1 (new)", { world: "new" }],
   ["refer", "Refer a friend · no friends (new)", { world: "new" }],
 ];
+/**
+ * The sheets, opened the way a member opens them: real clicks on the kit's own hooks, in order (account-elevation
+ * WP6). Each step waits for its selector, then clicks it; `inject` first adds a lab-only control (the membership
+ * Pause button the kit does not offer today, canPause is false), so the kit's own pause sheet can be photographed.
+ * OPEN_FX: the fixture switches (lab/fixtures.js `fx`) a sheet needs.
+ */
+const OPEN_STEPS = {
+  reschedule: ['[data-cw-action="reschedule"]'],
+  "reschedule-times": ['[data-cw-action="reschedule"]', "[data-cw-rs-staff]"],
+  "reschedule-review": ['[data-cw-action="reschedule"]', "[data-cw-rs-staff]", "[data-cw-rs-time]"],
+  "reschedule-taken": ['[data-cw-action="reschedule"]', "[data-cw-rs-staff]", "[data-cw-rs-time]", "[data-cw-rs-commit]"],
+  "reschedule-moved": ['[data-cw-action="reschedule"]', "[data-cw-rs-staff]", "[data-cw-rs-time]", "[data-cw-rs-commit]"],
+  cancel: ['[data-cw-action="cancel"]'],
+  "cancel-points-back": ['[data-cw-action="cancel"]'],
+  "cancel-points-lost": ['[data-cw-action="cancel"]'],
+  "package-book": ['[data-cw-action="package-book"]'],
+  "package-book-review": ['[data-cw-action="package-book"]', "[data-cw-rs-time]"],
+  // The second lab package (Coolsculpting x3) covers two treatments at two venues: the choice switches.
+  "package-book-choices": ['[data-cw-action="package-book"][data-cw-package="5c9d3b2f-2222-4333-8444-555566667777"]', "[data-cw-pk-venue]:not([aria-pressed=\"true\"])"],
+  leave: ["[data-cw-circle-leave]"],
+  "leave-failed": ["[data-cw-circle-leave]"],
+  "leave-done": ["[data-cw-circle-leave]", "[data-cw-circle-leave-commit]"],
+  pause: ["inject:pause", '[data-cw-action="membership-pause"]'],
+  "pause-failed": ["inject:pause", '[data-cw-action="membership-pause"]', "[data-cw-pause-confirm]"],
+};
+const OPEN_FX = {
+  reschedule: ["staff"],
+  "reschedule-times": ["staff"],
+  "reschedule-review": ["staff"],
+  "reschedule-taken": ["staff", "taken"],
+  "reschedule-moved": ["staff"],
+  "cancel-points-back": ["points-back"],
+  "cancel-points-lost": ["points-lost"],
+  leave: ["leave"],
+  "leave-done": ["leave"],
+  "pause-failed": ["write-fails"],
+};
+/** The lab-only Pause control (the hooks bindMembershipActions reads), on the Membership page only. */
+const LAB_PAUSE_BUTTON =
+  '<div class="cw-actions" data-lab-only="pause"><button type="button" class="cw-btn cw-btn--secondary" data-cw-action="membership-pause" data-cw-membership="m1">Pause membership</button></div>';
+
 const SITE_BRAND = { spa: "Carisma Spa", aesthetics: "Carisma Aesthetics", slimming: "Carisma Slimming", "hair-clinic": "Carisma Hair Clinic", pulse: "Pulse" };
 
 function q(o) { return new URLSearchParams(Object.entries(o).filter(([, v]) => v != null)).toString(); }
@@ -190,6 +251,7 @@ async function page(params) {
   const view = params.get("view") || "home";
   const id = params.get("id");
   const world = params.get("world") === "new" ? "new" : "full";
+  const fx = [...new Set([...(OPEN_FX[params.get("open") || ""] || []), ...String(params.get("fx") || "").split(",").filter(Boolean)])];
   const path = view === "booking" && id ? `/account/bookings/${id}` : view === "home" ? "/account" : `/account/${view}`;
   const links = s.css.map((h) => `<link rel="stylesheet" href="/b/${brand}${h.startsWith("/") ? h : new URL(h).pathname}">`).join("\n");
   const preloads = s.fonts.map((h) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/b/${brand}${h.startsWith("/") ? h : new URL(h).pathname}">`).join("\n");
@@ -221,7 +283,7 @@ const brand = ${JSON.stringify(brand)};
 const view = ${JSON.stringify(view === "booking" ? "bookings" : view)};
 const STATUS = ${JSON.stringify(status)};
 const state = ${JSON.stringify(params.get("state") || "full")};
-const fetchImpl = fixtureFetch(state, { world: ${JSON.stringify(world)}, status: STATUS, brand });
+const fetchImpl = fixtureFetch(state, { world: ${JSON.stringify(world)}, status: STATUS, brand, fx: ${JSON.stringify(fx)} });
 const jewel = () => import("/dist/jewel/index.js");
 const poster = (gem, kind) => "/b/" + brand + "/circle/jewel/v1/" + gem + "-" + (kind === "full" ? "full" : kind === "icon" ? "icon" : "small") + ".webp";
 const circleStatus = () => Promise.resolve(STATUS);
@@ -263,8 +325,29 @@ window.__labOpts = { brand, view, world: ${JSON.stringify(world)}, keys: Object.
 // AccountChrome: the header's account mark + panel, bound with the same options.
 try { hydrateAll(document, { fetchImpl, navigate: base.navigate, storage: base.storage, ...(SITE[brand] || {}) }); } catch (e) { console.warn("[lab hydrateAll]", e); }
 mountAccountPortal(document, opts);
-if (${JSON.stringify(params.get("open") || "")} === "reschedule") {
-  setTimeout(() => document.querySelector('[data-cw-action="reschedule"]')?.click(), 400);
+{
+  const steps = ${JSON.stringify(OPEN_STEPS[params.get("open") || ""] || [])};
+  const waitFor = (sel, ms = 20000) => new Promise((res) => {
+    const t0 = Date.now();
+    const look = () => { const el = document.querySelector(sel); if (el) return res(el); if (Date.now() - t0 > ms) return res(null); setTimeout(look, 120); };
+    look();
+  });
+  (async () => {
+    if (!steps.length) return;
+    await new Promise((r) => setTimeout(r, 400));
+    for (const step of steps) {
+      if (step === "inject:pause") {
+        const body = await waitFor(".carisma-portal .cw-body .cw-hero, .carisma-portal .cw-body > *");
+        body?.closest(".cw-body")?.insertAdjacentHTML("beforeend", ${JSON.stringify(LAB_PAUSE_BUTTON)});
+        continue;
+      }
+      const el = await waitFor(step);
+      if (!el) { console.warn("[lab open] no", step); return; }
+      el.click();
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    window.__labOpened = ${JSON.stringify(params.get("open") || "")};
+  })();
 }
 </script>`}</body></html>`;
 }
