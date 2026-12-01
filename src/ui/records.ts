@@ -16,6 +16,21 @@
 import { escapeHtml } from "./html.js";
 import { eur, plainDate } from "./money.js";
 import { referFamily } from "./refer.js";
+import {
+  amountHTML,
+  beadsHTML,
+  dateTileHTML,
+  dlHTML,
+  heroHTML,
+  iconSVG,
+  iconTileHTML,
+  miniBarHTML,
+  rowHTML,
+  rowsHTML,
+  sectionHTML,
+  statHTML,
+  statsHTML,
+} from "./parts.js";
 
 export const MEMBER_RECORDS_QC = "account-records-20260922";
 
@@ -155,15 +170,43 @@ export function monthOf(raw: string): { key: string; label: string } {
   return { key: `${y}-${mNum.padStart(2, "0")}`, label: `${mLong} ${y}` };
 }
 
-/** The 80px date column: day number over a month label. Empty when there is no date. */
-function dateCol(raw: string): string {
+/**
+ * The date tile's three parts on the Malta clock ("Mon" "2" "Nov"), or null when the date is unreadable
+ * (the tile then draws its dot).
+ */
+export function dateTileParts(raw: string): { wk: string; day: string; mon: string } | null {
   const day = part(raw, { day: "numeric" }, "day");
-  const mon = part(raw, { month: "short" }, "month");
-  if (!day) return `<span class="cw-ledger__date" aria-hidden="true"></span>`;
+  if (!day) return null;
+  return { wk: part(raw, { weekday: "short" }, "weekday"), day, mon: part(raw, { month: "short" }, "month") };
+}
+
+/** "Carisma Aesthetics" → "Aesthetics" (the wallet's "{Brand} balance" tile). "" with no brand. */
+export function brandShort(siteBrand = ""): string {
+  const b = siteBrand.trim();
+  const rest = b.replace(/^carisma\s+/i, "").trim();
+  return rest || b;
+}
+
+/** The page's hero band for a record view (account-elevation): eyebrow, "Your …" with its accent word, lede. */
+function recordHero(eyebrow: string, title: string, o: { subHTML?: string; extraHTML?: string; sideHTML?: string; slim?: boolean } = {}): string {
+  return heroHTML({
+    eyebrow,
+    title,
+    subHTML: o.subHTML,
+    extraHTML: o.extraHTML,
+    sideHTML: o.sideHTML,
+    variant: o.slim ? "slim" : undefined,
+  });
+}
+
+/**
+ * The big number with its words: "€285.00" over "in balance and gift cards". A literal space sits between the two
+ * spans, so a page read as text says "€285.00 in balance and gift cards" (the flex column ignores it).
+ */
+function bigFigureHTML(value: string, subHTML: string, cls = ""): string {
   return (
-    `<span class="cw-ledger__date" aria-hidden="true">` +
-    `<span class="cw-ledger__day">${escapeHtml(day)}</span>` +
-    `<span class="cw-ledger__mon">${escapeHtml(mon)}</span></span>`
+    `<div class="cw-big cw-big--col${cls ? ` ${cls}` : ""}" ${M}>` +
+    `<span class="cw-num">${escapeHtml(value)}</span> <span class="cw-sub">${subHTML}</span></div>`
   );
 }
 
@@ -183,7 +226,6 @@ function icon(paths: string, size = 26): string {
 export const GIFT_ICON = icon('<rect x="3.5" y="8.5" width="17" height="12" rx="2"></rect><path d="M3.5 12.5h17M12 8.5v12M12 8.5c-1.8-3.6-5.5-3.9-5.5-1.6 0 1.1 1.2 1.6 5.5 1.6zM12 8.5c1.8-3.6 5.5-3.9 5.5-1.6 0 1.1-1.2 1.6-5.5 1.6z"></path>');
 const DOC_ICON = icon('<path d="M7 3.5h7l4.5 4.5v12.5H7z"></path><path d="M14 3.5V8h4.5M10 12.5h5.5M10 16h5.5"></path>');
 const CARD_ICON = icon('<rect x="3" y="5.5" width="18" height="13" rx="2.5"></rect><path d="M3 10h18M7 14.5h4"></path>');
-const CHECK_ICON = icon('<circle cx="12" cy="12" r="8.5"></circle><path d="M8.5 12.2l2.4 2.4 4.6-5"></path>', 22);
 
 export function emptyHTML(glyph: string, title: string, text: string, action = ""): string {
   return (
@@ -452,6 +494,52 @@ export function walletSources(m: WalletModel): string {
     .join(" · ");
 }
 
+/**
+ * What is left on a gift card, as a share of what it was worth (0–100), for its remaining bar. null when the
+ * read did not say what it was worth (then no bar is drawn: a bar with no "of" would invent a figure).
+ */
+export function giftRemainingShare(g: GiftCardView): number | null {
+  if (!(g.originalValue > 0)) return null;
+  const share = (Math.max(0, g.balance) / g.originalValue) * 100;
+  return Math.round(Math.min(100, share) * 10) / 10;
+}
+
+/**
+ * The gift cards the hero's figure counts (account-elevation, the "{n} gift cards" tile): this site's cards
+ * (spendableHere, the same rule as walletTotal) that still hold money. Their total is exactly the gift-card part
+ * of walletTotal, so the brand balance tile plus this tile add up to the big number.
+ */
+export function walletGiftCardsHere(m: WalletModel, siteBrand = ""): { count: number; total: number } {
+  const family = referFamily(siteBrand);
+  const live = m.giftCards.filter((g) => spendableHere(g, family) && g.balance > 0);
+  return { count: live.length, total: Math.round(cardsTotal(live) * 100) / 100 };
+}
+
+/** A package that can still be used: no status from the server, or ACTIVE (packageActions' own rule). */
+function packageLive(p: PackageView): boolean {
+  return !p.status || p.status.toUpperCase() === "ACTIVE";
+}
+
+/**
+ * Sessions left, summed across EVERY live package (BUILD-PLAN D6; Overview's strip used to count the first
+ * package only). A package's own count comes first; a package that sent none counts its treatments' remaining
+ * sessions. Expired or cancelled packages add nothing: their sessions cannot be booked.
+ */
+export function walletSessionsLeft(m: WalletModel): number {
+  let sum = 0;
+  for (const p of m.packages) {
+    if (!packageLive(p)) continue;
+    const left = p.sessionsLeft !== null ? p.sessionsLeft : p.treatments.reduce((s, t) => s + t.remaining, 0);
+    sum += Math.max(0, Math.round(left));
+  }
+  return sum;
+}
+
+/**
+ * One gift card as a keepsake (account-elevation): its brand (or "Gift card"), who it is from, the amount left
+ * large, "of {original} · valid until {date}" in the kit's words, a remaining bar, the code. A referral reward
+ * keeps its "Referral reward" tag; a spent card its "Spent" tag. Refer a friend lists its rewards with this too.
+ */
 export function giftCardHTML(g: GiftCardView): string {
   const spent = g.balance <= 0;
   const of = [
@@ -463,65 +551,68 @@ export function giftCardHTML(g: GiftCardView): string {
     .filter(Boolean)
     .join(" · ");
   const label = `Gift card, ${eur(g.balance)} left` + (g.code ? `, code ${g.code}` : "");
+  const share = giftRemainingShare(g);
+  const tag = (words: string) => `<span class="cw-chip cw-chip--quiet cw-gift__tag">${words}</span>`;
   return (
-    `<li class="cw-gift${spent ? " cw-gift--spent" : ""}" aria-label="${escapeHtml(label)}" ${M}>` +
+    `<li class="cw-gift cw-keepsake cw-keepsake--card${spent ? " cw-gift--spent" : ""}" aria-label="${escapeHtml(label)}" ${M}>` +
     `<div class="cw-gift__top">` +
     `<span class="cw-gift__brand">${escapeHtml(g.brand || "Gift card")}</span>` +
     (spent
-      ? `<span class="cw-gift__tag">Spent</span>`
+      ? tag("Spent")
       : g.referralReward
-        ? `<span class="cw-gift__tag">Referral reward</span>`
+        ? tag("Referral reward")
         : g.from
           ? `<span class="cw-gift__from">From ${escapeHtml(g.from)}</span>`
           : "") +
     `</div>` +
-    `<div class="cw-gift__foot">` +
-    `<div class="cw-gift__money"><span class="cw-gift__balance">${escapeHtml(eur(g.balance))}</span>` +
+    `<div class="cw-gift__money"><span class="cw-num cw-gift__balance">${escapeHtml(eur(g.balance))}</span>` +
     (of ? `<span class="cw-gift__of">${escapeHtml(of)}</span>` : "") +
     `</div>` +
+    `<div class="cw-gift__foot">` +
+    (share !== null ? miniBarHTML(share) : `<span class="cw-gift__spacer"></span>`) +
     (g.code ? `<span class="cw-gift__code">${escapeHtml(g.code)}</span>` : "") +
     `</div></li>`
   );
 }
 
-/** One segment per session; past 24 sessions the segments would be slivers, so it becomes one bar. */
-function meterHTML(left: number, total: number): string {
+/**
+ * The package's sessions as beads, one per session, spent ones hollow (filled = sessions left). More than 12
+ * sessions would wrap into a wall, so it becomes one mini bar. The count in words sits beside it; the figure is
+ * also the meter's accessible name.
+ */
+function packMeterHTML(left: number, total: number): string {
   const safeTotal = Math.max(0, Math.round(total));
   const safeLeft = Math.min(safeTotal, Math.max(0, Math.round(left)));
   const label = `${safeLeft} of ${safeTotal} sessions left`;
-  if (safeTotal <= 24) {
-    const segs = Array.from({ length: safeTotal }, (_, i) => `<span class="cw-meter__seg${i < safeLeft ? " is-on" : ""}"></span>`).join("");
-    return `<div class="cw-meter" role="img" aria-label="${escapeHtml(label)}" style="--cw-n:${safeTotal}">${segs}</div>`;
-  }
-  const pct = safeTotal ? Math.round((safeLeft / safeTotal) * 1000) / 10 : 0;
-  return (
-    `<div class="cw-meter cw-meter--bar" role="img" aria-label="${escapeHtml(label)}">` +
-    `<span class="cw-meter__fill" style="width:${pct}%"></span></div>`
-  );
+  const drawn =
+    safeTotal <= 12
+      ? beadsHTML(safeLeft, safeTotal, 12)
+      : miniBarHTML(safeTotal ? (safeLeft / safeTotal) * 100 : 0);
+  return `<div class="cw-pack__meter${safeTotal > 12 ? " cw-pack__meter--bar" : ""}" role="img" aria-label="${escapeHtml(label)}">${drawn}</div>`;
 }
 
 /**
  * Pay now / Book now. The buttons carry only the package id; browser.ts reads
  * everything else from the model it painted, so nothing a member could edit in
- * the page decides what is charged or booked.
+ * the page decides what is charged or booked. Both are outlined (the approved
+ * wallet: a page of objects, not of calls to action).
  */
-function packageActionsHTML(p: PackageView): string {
+function packageActionsHTML(p: PackageView): { hint: string; buttons: string } {
   const a = packageActions(p);
-  if (!a.pay && !a.book && !a.lockedUntilPaid) return "";
   const id = escapeHtml(p.id);
   const name = escapeHtml(p.name);
   const pay = a.pay
-    ? `<button type="button" class="cw-btn ${a.book ? "cw-btn--secondary" : "cw-btn--primary"} cw-btn--sm" ` +
+    ? `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" ` +
       `data-cw-action="package-pay" data-cw-package="${id}" aria-label="Pay ${escapeHtml(eur(p.amountDue))} for ${name}">Pay now</button>`
     : "";
   const book = a.book
-    ? `<button type="button" class="cw-btn cw-btn--primary cw-btn--sm" ` +
+    ? `<button type="button" class="cw-btn cw-btn--secondary cw-btn--sm" ` +
       `data-cw-action="package-book" data-cw-package="${id}" aria-label="Book a session of ${name}">Book now</button>`
     : "";
-  const hint = a.lockedUntilPaid
-    ? `<p class="cw-pack__hint">Your next session unlocks once it's paid.</p>`
-    : "";
-  return hint + `<div class="cw-pack__actions">${book}${pay}</div>`;
+  return {
+    hint: a.lockedUntilPaid ? `<p class="cw-pack__hint">Your next session unlocks once it's paid.</p>` : "",
+    buttons: pay || book ? `<div class="cw-actions cw-pack__actions">${pay}${book}</div>` : "",
+  };
 }
 
 function packageHTML(p: PackageView): string {
@@ -532,18 +623,25 @@ function packageHTML(p: PackageView): string {
       ? `${p.sessionsLeft} session${p.sessionsLeft === 1 ? "" : "s"} left`
       : "";
   const used = known && (p.sessionsLeft ?? 0) <= 0;
+  const meta = [
+    count ? `<b class="cw-pack__count">${escapeHtml(count)}</b>` : "",
+    p.expiresAt ? `<span>Valid until ${escapeHtml(plainDate(p.expiresAt))}</span>` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const act = packageActionsHTML(p);
   return (
-    `<li class="cw-pack" ${M}>` +
-    `<div class="cw-pack__head"><p class="cw-pack__name">${escapeHtml(p.name)}</p>` +
+    `<li class="cw-pack cw-card" ${M}>` +
+    `<div class="cw-pack__body">` +
+    `<div class="cw-pack__head"><p class="cw-pack__name cw-t3">${escapeHtml(p.name)}</p>` +
     (used ? `<span class="cw-chip cw-chip--neutral">Used</span>` : "") +
     `</div>` +
-    (known ? meterHTML(p.sessionsLeft ?? 0, p.sessionsTotal ?? 0) : "") +
-    `<div class="cw-pack__meta">` +
-    (count ? `<span class="cw-pack__count">${escapeHtml(count)}</span>` : "") +
-    (p.expiresAt ? `<span>Valid until ${escapeHtml(plainDate(p.expiresAt))}</span>` : "") +
+    (known ? packMeterHTML(p.sessionsLeft ?? 0, p.sessionsTotal ?? 0) : "") +
+    (meta ? `<p class="cw-sub cw-pack__meta">${meta}</p>` : "") +
+    (p.amountDue > 0 ? `<p class="cw-pack__due">${iconSVG("pay", 18)}<span>${escapeHtml(eur(p.amountDue))} still to pay</span></p>` : "") +
+    act.hint +
     `</div>` +
-    (p.amountDue > 0 ? `<p class="cw-pack__due">${escapeHtml(eur(p.amountDue))} still to pay</p>` : "") +
-    packageActionsHTML(p) +
+    act.buttons +
     `</li>`
   );
 }
@@ -553,6 +651,7 @@ export function walletHTML(m: WalletModel, ctx: RecordsContext = {}): string {
   if (m.isEmpty) {
     return recordRoot(
       "wallet",
+      recordHero("Money", "Your wallet", { slim: true }) +
       slot +
       emptyHTML(
         GIFT_ICON,
@@ -564,36 +663,48 @@ export function walletHTML(m: WalletModel, ctx: RecordsContext = {}): string {
   }
   const total = walletTotal(m, ctx.siteBrand);
   const elsewhere = walletElsewhere(m, ctx.siteBrand);
-  const sources = walletSources(m);
-  // The hero is money. A member holding only package sessions has no money
-  // to show, and "€0.00 available" above four facials reads as a loss.
-  // Other brands' cards stay listed below, each under its brand; the hero only
+  // The figure is money. A member holding only package sessions has no money
+  // to show, and "€0.00" above four facials reads as a loss: then the hero
+  // carries the title and the sessions tile alone.
+  // Other brands' cards stay listed below, each under its brand; the figure only
   // counts what this site can take, and says how much more there is elsewhere.
-  const hero =
-    total > 0 || m.credit > 0 || m.giftCards.length
-      ? `<section class="cw-balance cw-rise" aria-label="Available to spend">` +
-        `<p class="cw-label">Available to spend</p>` +
-        `<p class="cw-balance__value" ${M}>${escapeHtml(eur(total))}</p>` +
-        (sources ? `<p class="cw-balance__sources" ${M}>${escapeHtml(sources)}</p>` : "") +
-        (elsewhere > 0
-          ? `<p class="cw-balance__sources cw-balance__elsewhere" ${M}>` +
-            `${escapeHtml(`${eur(elsewhere)} more on gift cards for other Carisma brands`)}</p>`
-          : "") +
-        `</section>`
-      : "";
+  const money = total > 0 || m.credit > 0 || m.giftCards.length > 0;
+  const figure = money
+    ? bigFigureHTML(eur(total), "in balance and gift cards", "cw-balance") +
+      (elsewhere > 0
+        ? `<p class="cw-fine cw-balance__elsewhere" ${M}>` +
+          `${escapeHtml(`${eur(elsewhere)} more on gift cards for other Carisma brands`)}</p>`
+        : "")
+    : "";
+
+  // The three tiles: only for what she has. Balance + gift cards add up to the figure above.
+  const here = walletGiftCardsHere(m, ctx.siteBrand);
+  const sessions = walletSessionsLeft(m);
+  const short = brandShort(ctx.siteBrand);
+  const tiles = [
+    m.credit > 0 ? statHTML(short ? `${short} balance` : "Credit", eur(m.credit)) : "",
+    here.count ? statHTML(`${here.count} gift card${here.count === 1 ? "" : "s"}`, eur(here.total)) : "",
+    sessions > 0 ? statHTML("Sessions left", String(sessions)) : "",
+  ].filter(Boolean);
+
+  const hero = recordHero("Money", "Your wallet", {
+    extraHTML: figure,
+    sideHTML: tiles.length ? statsHTML(tiles) : "",
+  });
 
   const gifts = m.giftCards.length
-    ? `<section class="cw-section cw-rise">` +
-      sectionHead("Gift cards", m.giftCards.length) +
-      `<ul class="cw-gifts" tabindex="0" role="list" aria-label="Gift cards">${m.giftCards.map(giftCardHTML).join("")}</ul>` +
-      `</section>`
+    ? sectionHTML(
+        "Gift cards",
+        `<ul class="cw-gifts" tabindex="0" role="list" aria-label="Gift cards">${m.giftCards.map(giftCardHTML).join("")}</ul>`,
+        { count: m.giftCards.length, cls: "cw-rise" },
+      )
     : "";
 
   const packs = m.packages.length
-    ? `<section class="cw-section cw-rise">` +
-      sectionHead("Packages", m.packages.length) +
-      `<ul class="cw-packs" role="list">${m.packages.map(packageHTML).join("")}</ul>` +
-      `</section>`
+    ? sectionHTML("Packages", `<ul class="cw-packs" role="list">${m.packages.map(packageHTML).join("")}</ul>`, {
+        count: m.packages.length,
+        cls: "cw-rise",
+      })
     : "";
 
   return recordRoot("wallet", hero + slot + gifts + packs);
@@ -730,15 +841,14 @@ function dueRowHTML(l: StatementLineView, single: boolean, ctx: RecordsContext =
         `aria-label="${label}">Pay ${escapeHtml(amount)}</button>`
       : `<button type="button" class="${btnClass}" data-cw-action="statement-pay" data-cw-pay-kind="${target.kind}" ` +
         `data-cw-pay-id="${escapeHtml(target.id)}" aria-label="${label}">Pay now</button>`;
-  return (
-    `<div class="cw-ledger__row cw-ledger__row--due" role="listitem" ${M}>` +
-    dateCol(l.when) +
-    `<div class="cw-ledger__main"><div class="cw-ledger__title">${lineTitle(l)}</div>` +
-    (meta ? `<p class="cw-ledger__meta">${escapeHtml(meta)}</p>` : "") +
-    `</div>` +
-    `<div class="cw-ledger__end"><span class="cw-ledger__amount">${escapeHtml(amount)}</span>${action}</div>` +
-    `</div>`
-  );
+  return rowHTML({
+    leadHTML: dateTileHTML(dateTileParts(l.when)),
+    titleHTML: lineTitle(l),
+    subHTML: meta ? escapeHtml(meta) : "",
+    actionsHTML: amountHTML(amount) + action,
+    cls: "cw-ledger__row cw-ledger__row--due",
+    attrs: `role="listitem" ${M}`,
+  });
 }
 
 function historyRowHTML(l: StatementLineView): string {
@@ -746,41 +856,44 @@ function historyRowHTML(l: StatementLineView): string {
   const receipt = l.receiptUrl
     ? `<a class="cw-btn cw-btn--quiet cw-ledger__receipt" href="${escapeHtml(l.receiptUrl)}" target="_blank" rel="noreferrer">Receipt</a>`
     : "";
-  return (
-    `<div class="cw-ledger__row" role="listitem" ${M}>` +
-    dateCol(l.when) +
-    `<div class="cw-ledger__main"><div class="cw-ledger__title">${lineTitle(l)}</div>` +
-    (meta ? `<p class="cw-ledger__meta">${escapeHtml(meta)}</p>` : "") +
-    `</div>` +
-    `<div class="cw-ledger__end"><span class="cw-ledger__amount">${escapeHtml(eur(l.amountPaid || l.total))}</span>${receipt}</div>` +
-    `</div>`
-  );
+  return rowHTML({
+    leadHTML: dateTileHTML(dateTileParts(l.when), { past: true }),
+    titleHTML: lineTitle(l),
+    subHTML: meta ? escapeHtml(meta) : "",
+    actionsHTML: amountHTML(eur(l.amountPaid || l.total)) + receipt,
+    keep: true,
+    cls: "cw-ledger__row",
+    attrs: `role="listitem" ${M}`,
+  });
 }
 
 export function statementHTML(m: StatementModel, ctx: RecordsContext = {}): string {
   const owed = m.due.length > 0 && m.totalDue > 0;
   const payable = m.due.filter((l) => statementPayTarget(l, ctx) !== null).length;
+  const items = `${m.due.length} item${m.due.length === 1 ? "" : "s"}`;
 
-  const summary = owed
-    ? `<section class="cw-owed cw-rise" aria-label="To pay">` +
-      `<span class="cw-owed__icon">${CARD_ICON}</span>` +
-      `<div class="cw-owed__text"><p class="cw-owed__line" ${M}><span class="cw-owed__value">${escapeHtml(eur(m.totalDue))}</span> <span class="cw-owed__word">to pay</span></p>` +
-      `<p class="cw-owed__sub">${m.due.length} item${m.due.length === 1 ? "" : "s"} · Prices include VAT</p></div>` +
-      `</section>`
-    : `<section class="cw-settled cw-rise">` +
-      `<span class="cw-settled__icon">${CHECK_ICON}</span>` +
-      `<div><p class="cw-settled__title">You're all settled.</p>` +
-      `<p class="cw-settled__sub">${m.history.length ? "Nothing to pay right now." : "Nothing to pay. Receipts collect here after your visits."}</p></div>` +
-      `</section>`;
+  // The hero: what she owes as the figure (the kit's "to pay" and its line), or the kit's settled sentence.
+  const hero = owed
+    ? recordHero("Money", "Your payments", {
+        slim: true,
+        extraHTML: bigFigureHTML(eur(m.totalDue), escapeHtml(`to pay · ${items} · Prices include VAT`), "cw-owed"),
+      })
+    : recordHero("Money", "Your payments", {
+        slim: true,
+        subHTML:
+          `<span class="cw-settled-line"><b>You're all settled.</b> ` +
+          `${m.history.length ? "Nothing to pay right now." : "Nothing to pay. Receipts collect here after your visits."}</span>`,
+      });
 
   // Never a combined pay button: each booking settles on its own, so each row
   // carries its own Pay. The one owed row is the page's primary; with two,
   // neither outranks the other.
   const dueList = owed
-    ? `<section class="cw-section cw-rise">` +
-      sectionHead("To pay", m.due.length) +
-      `<div class="cw-ledger" role="list">${m.due.map((l) => dueRowHTML(l, payable === 1, ctx)).join("")}</div>` +
-      `</section>`
+    ? sectionHTML(
+        "To pay",
+        `<div class="cw-needcard cw-ledger cw-ledger--due" role="list">${m.due.map((l) => dueRowHTML(l, payable === 1, ctx)).join("")}</div>`,
+        { count: m.due.length, cls: "cw-rise" },
+      )
     : "";
 
   const groups: Array<{ key: string; label: string; lines: StatementLineView[] }> = [];
@@ -791,19 +904,21 @@ export function statementHTML(m: StatementModel, ctx: RecordsContext = {}): stri
     else groups.push({ ...mo, lines: [l] });
   }
   const history = groups.length
-    ? `<section class="cw-section cw-rise">` +
-      sectionHead("History") +
-      groups
-        .map(
-          (g) =>
-            `<div class="cw-ledger__group"><h3 class="cw-label cw-ledger__month">${escapeHtml(g.label)}</h3>` +
-            `<div class="cw-ledger" role="list">${g.lines.map(historyRowHTML).join("")}</div></div>`,
-        )
-        .join("") +
-      `</section>`
+    ? sectionHTML(
+        "History",
+        groups
+          .map(
+            (g) =>
+              `<div class="cw-ledger__group"><h3 class="cw-label cw-ledger__month">${escapeHtml(g.label)}</h3>` +
+              rowsHTML(g.lines.map(historyRowHTML), `role="list"`) +
+              `</div>`,
+          )
+          .join(""),
+        { cls: "cw-rise" },
+      )
     : "";
 
-  return recordRoot("payments", summary + dueList + history);
+  return recordRoot("payments", hero + dueList + history);
 }
 
 /* ── Documents ─────────────────────────────────────────────────────────── */
@@ -858,30 +973,37 @@ export function documentsHTML(docs: DocumentView[]): string {
   if (!docs.length) {
     return recordRoot(
       "documents",
+      recordHero("You", "Your documents", { slim: true }) +
       emptyHTML(DOC_ICON, "No documents yet", "Consent forms and aftercare guides will appear here after your visit."),
     );
   }
   const sorted = [...docs].sort((a, b) => (Date.parse(b.uploadedAt) || 0) - (Date.parse(a.uploadedAt) || 0));
-  const rowsHtml = sorted
-    .map((d) => {
-      const title = documentTitle(d.name);
-      const meta = [d.uploadedAt ? plainDate(d.uploadedAt) : "", docType(d)].filter(Boolean).join(" · ");
-      // The link is a 5-minute presign minted for this read. `rel=noreferrer`
-      // so the signature never travels in a Referer header.
-      const open = d.url
-        ? `<a class="cw-btn cw-btn--quiet cw-doc__open" href="${escapeHtml(d.url)}" target="_blank" rel="noreferrer">` +
-          `View<span class="cw-vh"> ${escapeHtml(title)} (opens in a new tab)</span> <span aria-hidden="true">↗</span></a>`
-        : `<span class="cw-doc__desk">Ask at the desk</span>`;
-      return (
-        `<div class="cw-doc" role="listitem" ${M}>` +
-        `<span class="cw-doc__tile" aria-hidden="true"><span>${fileKind(d)}</span></span>` +
-        `<div class="cw-doc__main"><div class="cw-doc__title">${escapeHtml(title)}</div>` +
-        (meta ? `<p class="cw-doc__meta">${escapeHtml(meta)}</p>` : "") +
-        `</div>${open}</div>`
-      );
-    })
-    .join("");
-  return recordRoot("documents", `<section class="cw-section cw-rise"><div class="cw-docs" role="list">${rowsHtml}</div></section>`);
+  const rowsHtml = sorted.map((d) => {
+    const title = documentTitle(d.name);
+    // Date · type · the file's kind ("29 Nov 2026 · Consent form · PDF").
+    const meta = [d.uploadedAt ? plainDate(d.uploadedAt) : "", docType(d), fileKind(d)].filter(Boolean).join(" · ");
+    // The link is a 5-minute presign minted for this read. `rel=noreferrer`
+    // so the signature never travels in a Referer header.
+    const open = d.url
+      ? `<a class="cw-btn cw-btn--secondary cw-btn--sm cw-doc__open" href="${escapeHtml(d.url)}" target="_blank" rel="noreferrer">` +
+        `View<span class="cw-vh"> ${escapeHtml(title)} (opens in a new tab)</span> <span class="cw-doc__ext" aria-hidden="true">↗</span></a>`
+      : `<span class="cw-doc__desk">Ask at the desk</span>`;
+    return rowHTML({
+      leadHTML: iconTileHTML("doc"),
+      titleHTML: `<span class="cw-doc__title">${escapeHtml(title)}</span>`,
+      subHTML: meta ? escapeHtml(meta) : "",
+      actionsHTML: open,
+      keep: true,
+      cls: "cw-docrow",
+      attrs: `role="listitem" ${M}`,
+    });
+  });
+  const n = sorted.length;
+  return recordRoot(
+    "documents",
+    recordHero("You", "Your documents", { slim: true, subHTML: escapeHtml(`${n} document${n === 1 ? "" : "s"}`) }) +
+      `<section class="cw-section cw-rise">${rowsHTML(rowsHtml, `role="list"`)}</section>`,
+  );
 }
 
 /* ── Membership ────────────────────────────────────────────────────────── */
@@ -946,6 +1068,7 @@ export function membershipHTML(m: MembershipModel, ctx: RecordsContext = {}): st
   if (!m.hasMembership) {
     return recordRoot(
       "membership",
+      recordHero("Money", "Your membership", { slim: true }) +
       emptyHTML(
         CARD_ICON,
         "You're not a member yet",
@@ -957,26 +1080,35 @@ export function membershipHTML(m: MembershipModel, ctx: RecordsContext = {}): st
   const chip = membershipChip(m.status);
   const paused = m.status === "PAUSED" || m.status === "SUSPENDED";
   const name = (ctx.memberName || "").trim();
+  const brand = (ctx.siteBrand || "").trim();
 
-  const hero =
-    `<section class="cw-mcard cw-rise" aria-label="${escapeHtml(`${m.planName}${chip.label ? `, ${chip.label}` : ""}`)}" ${M}>` +
+  // The membership drawn as a card object: brand + status, the plan, the member, the price and its period.
+  const card =
+    `<div class="cw-mcard" role="group" aria-label="${escapeHtml(`${m.planName}${chip.label ? `, ${chip.label}` : ""}`)}" ${M}>` +
     `<div class="cw-mcard__top">` +
-    `<span class="cw-mcard__label">${escapeHtml(name || "Member")}</span>` +
+    `<span class="cw-mcard__brand">${escapeHtml(brand)}</span>` +
     (chip.label ? `<span class="cw-mcard__chip cw-mcard__chip--${chip.tone}">${escapeHtml(chip.label)}</span>` : "") +
     `</div>` +
-    `<div class="cw-mcard__foot"><p class="cw-mcard__plan">${escapeHtml(m.planName)}</p>` +
-    (m.price > 0 ? `<p class="cw-mcard__price">${escapeHtml(eur(m.price))} a month</p>` : "") +
-    `</div></section>`;
+    `<div class="cw-mcard__mid"><p class="cw-mcard__plan">${escapeHtml(m.planName)}</p>` +
+    `<p class="cw-mcard__label">${escapeHtml(name || "Member")}</p></div>` +
+    (m.price > 0
+      ? `<p class="cw-mcard__price"><span class="cw-mcard__amount">${escapeHtml(eur(m.price))}</span> <span>a month</span></p>`
+      : `<span></span>`) +
+    `</div>`;
 
-  const fact = (label: string, value: string) =>
-    `<div class="cw-mfact"><dt class="cw-mfact__label">${escapeHtml(label)}</dt><dd class="cw-mfact__value" ${M}>${escapeHtml(value)}</dd></div>`;
-  const facts =
-    `<dl class="cw-mfacts cw-rise">` +
-    fact("Monthly", m.price > 0 ? eur(m.price) : "—") +
-    fact("Next payment", paused ? "Paused" : m.nextChargeAt ? plainDate(m.nextChargeAt) : "—") +
-    fact("Balance", eur(m.storedValue)) +
-    `</dl>`;
+  const hero = recordHero("Money", "Your membership", {
+    subHTML: escapeHtml(m.planName + (chip.label ? ` · ${chip.label.toLowerCase()}` : "")),
+    sideHTML: card,
+  });
 
+  const facts = dlHTML([
+    { label: "Monthly", valueHTML: escapeHtml(m.price > 0 ? eur(m.price) : "—") },
+    { label: "Next payment", valueHTML: escapeHtml(paused ? "Paused" : m.nextChargeAt ? plainDate(m.nextChargeAt) : "—") },
+    { label: "Balance", valueHTML: escapeHtml(eur(m.storedValue)) },
+  ]);
+
+  // Pause / Resume and their confirm sheet (browser.ts) stay wired, but buildMembershipModel never offers
+  // them today (canPause / canResume are false: the server refuses members). Restyled to match if switched on.
   const btn = (action: string, label: string) =>
     `<button type="button" class="cw-btn cw-btn--secondary" data-cw-action="${action}" ` +
     `data-cw-membership="${escapeHtml(m.id ?? "")}">${escapeHtml(label)}</button>`;
@@ -985,10 +1117,10 @@ export function membershipHTML(m: MembershipModel, ctx: RecordsContext = {}): st
     m.id && (m.canPause || m.canResume)
       ? `<div class="cw-mctl__do">` +
         (m.canPause
-          ? btn("membership-pause", "Pause membership") +
-            `<p class="cw-mctl__note">Pausing stops your monthly payments until you resume. Your balance stays on your account.</p>`
-          : btn("membership-resume", "Resume membership") +
-            `<p class="cw-mctl__note">Your membership is paused. Resuming restarts your monthly payments.</p>`) +
+          ? `<div class="cw-actions">${btn("membership-pause", "Pause membership")}</div>` +
+            `<p class="cw-fine cw-mctl__note">Pausing stops your monthly payments until you resume. Your balance stays on your account.</p>`
+          : `<div class="cw-actions">${btn("membership-resume", "Resume membership")}</div>` +
+            `<p class="cw-fine cw-mctl__note">Your membership is paused. Resuming restarts your monthly payments.</p>`) +
         `</div>`
       : "";
 
@@ -998,11 +1130,12 @@ export function membershipHTML(m: MembershipModel, ctx: RecordsContext = {}): st
   // conversation we would rather have than lose silently.
   const tel = (ctx.contactPhone || "").replace(/\s+/g, "");
   const rest =
-    `<p class="cw-mnote">To ${paused ? "resume" : "pause"} or cancel your membership, or to change the card that pays for it, speak to the team` +
+    `<div class="cw-note cw-mnote">${iconSVG("phone", 16)}<span>` +
+    `To ${paused ? "resume" : "pause"} or cancel your membership, or to change the card that pays for it, speak to the team` +
     (tel ? ` on <a class="cw-link" href="tel:${escapeHtml(tel)}">${escapeHtml(phoneLabel(tel))}</a>` : "") +
-    `.</p>`;
+    `.</span></div>`;
 
-  return recordRoot("membership", hero + facts + `<section class="cw-mctl cw-rise">${controls}${rest}</section>`);
+  return recordRoot("membership", hero + `<section class="cw-card cw-mctl cw-rise">${facts}${controls}${rest}</section>`);
 }
 
 /* ── Refer a friend: in ./refer.ts (WP1 move), re-exported so every import keeps working ── */

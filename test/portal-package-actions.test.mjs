@@ -58,10 +58,13 @@ test("owed money → Pay now AND Book now", () => {
   assert.match(h, /€449\.24 still to pay/);
 });
 
-test("paid in full → Book now only, and it is the primary button", () => {
+test("paid in full → Book now only; on the approved wallet both package buttons are outlined", () => {
   const h = html({ amountDue: 0, amountPaid: 600 });
   assert.doesNotMatch(h, /package-pay/);
-  assert.match(h, /cw-btn--primary[^"]*" data-cw-action="package-book"/);
+  assert.match(h, /cw-btn--secondary[^"]*" data-cw-action="package-book"/);
+  // account-elevation: no filled button on a package card (was: Book now the primary). Owed → both outlined too.
+  assert.doesNotMatch(h, /cw-btn--primary/);
+  assert.doesNotMatch(html(), /cw-btn--primary/);
 });
 
 test("the per-item counts reach the meter (the live wire has no flat session fields)", () => {
