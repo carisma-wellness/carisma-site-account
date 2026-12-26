@@ -53,8 +53,23 @@ export interface CancellationPreview {
     chargeAmount: number;
     cardLast4: string | null;
     policyText: string;
+    refundAmount: number;
 }
 export declare function readCancellationPreview(body: unknown): CancellationPreview;
+/**
+ * Appointment cancellation policy (Mert, 26 Dec 2026): more than 24 hours before, everything back; within 24 hours,
+ * half of what they PAID (deposit or full price alike); a no-show, nothing. Never a charge on top. The server's own
+ * policy sentence (`policyText`) says the same.
+ */
+export declare const LATE_CANCEL_SENTENCE = "Cancel within 24 hours of your appointment and we refund half of what you paid.";
+/**
+ * In the move sheet inside 24 hours, before they confirm. The move itself keeps nothing. The server then counts a later
+ * cancel as "within 24 hours" (`k22.ts`), a rule Mert has not confirmed and Slimming's terms 18.9 word differently: so
+ * this warns, promises no rule, and the cancel sheet shows the server's exact figures.
+ */
+export declare const LATE_MOVE_NOTE = "What you paid moves with your appointment. If you cancel it later, you may get back only half of what you paid. We'll show you the exact amount before you decide.";
+/** Money is kept although the visit is more than 24 hours away: only an earlier late change does that. */
+export declare const CHANGED_LATE_SENTENCE = "This booking was changed less than 24 hours before its earlier time, so part of what you paid is kept.";
 /**
  * The question put to the member before a cancellation.
  *
@@ -66,13 +81,8 @@ export declare function readCancellationPreview(body: unknown): CancellationPrev
  */
 export declare function cancelQuestion(p: CancellationPreview): string;
 /**
- * Whether we must read the preview before asking.
- *
- * `cancelIsFree` is the server's own verdict and it is the only input: asking
- * the member to wait for a network call to be told "this is free" is a worse
- * page, and guessing that a late cancel is free is a charge they did not agree
- * to. When `actions` is missing entirely we read the preview — the cautious
- * side of an unknown.
+ * What the booking's own `cancelIsFree` flag says. A hint only: it is as old as the page and does not know about an
+ * earlier late change, so the account's own pages and cancel sheet always go by the cancellation preview.
  */
 export declare function needsPreview(actions: Pick<BookingActions, "cancelIsFree"> | null | undefined): boolean;
 /**
@@ -84,6 +94,12 @@ export declare function needsPreview(actions: Pick<BookingActions, "cancelIsFree
  * never show is a status code, a field path or a Joi message.
  */
 export declare function messageFromError(body: unknown, status: number, fallback: string): string;
+/** The cancel was refused because money would be kept: the sheet has just been redrawn with the figures as of now. */
+export declare const KEEPS_NOW_ALERT = "Cancelling now keeps part of what you paid. Please check the amount, then decide.";
+/** The same refusal, and the figures could not be read either. */
+export declare const KEEPS_UNREAD_ALERT = "Cancelling now keeps part of what you paid, and we couldn't read how much. Nothing has been cancelled. Try again in a moment, or call us.";
+/** Any other refusal of a cancel, in the server's words. Never the "that time has just been taken" line. */
+export declare const cancelRefusalText: (body: unknown, status: number, fallback: string) => string;
 export interface CancelSummary {
     /** The label over the figure — "Cancellation fee", "Free to cancel" — or null when unknown. */
     headline: string | null;
@@ -103,12 +119,11 @@ export interface CancelSummary {
     acceptFee: boolean;
 }
 /**
- * What the cancel sheet says. `preview` is the server's
- * `cancellation-preview`; `free` is `actions.cancelIsFree`. When `free` is
- * true we never read the preview (the server has already said so), and when
- * the preview could not be read we say so instead of implying it is free.
+ * What the cancel sheet says. `preview` is the server's `cancellation-preview`. When it could not be read we say so
+ * instead of implying it is free (`free` is for a caller that has no preview to read; the account's sheet has one).
+ * `startIso` picks the reason shown when money is kept.
  */
-export declare function cancelSummary(preview: CancellationPreview | null, free: boolean, fallbackPolicy?: string): CancelSummary;
+export declare function cancelSummary(preview: CancellationPreview | null, free: boolean, fallbackPolicy?: string, startIso?: string): CancelSummary;
 export declare const walletAvailabilityCall: () => ProxyCall;
 /** Answers `{ url }` — a signed pass download (Apple) or a save link (Google). */
 export declare const walletPassCall: (id: string, which: "apple" | "google") => ProxyCall;
@@ -117,4 +132,6 @@ export declare function readWalletAvailability(body: unknown): {
     apple: boolean;
     google: boolean;
 };
+/** The error code on a refusal ("FEE_CONSENT_REQUIRED"), or "". */
+export declare function errorCodeOf(body: unknown): string;
 //# sourceMappingURL=portalActions.d.ts.map

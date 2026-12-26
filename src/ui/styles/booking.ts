@@ -231,6 +231,9 @@ export const PORTAL_BOOKING_CSS = `
 @media (min-width: 600px) {
   .carisma-portal .cw-dialog--reschedule { height: min(680px, calc(100vh - 48px)); }
 }
+/* Rows are their content's height: once the sheet is full the grid squeezed the times and "Same treatment and venue"
+   sat on top of them (the same rule the later versions carry). */
+.carisma-portal .cw-dialog--reschedule .cw-dialog__body { grid-auto-rows: max-content; }
 .carisma-portal .cw-dialog__grab { display: none; }
 .carisma-portal .cw-dialog__head { display: flex; align-items: flex-start; gap: 12px; padding: 24px 24px 18px; }
 .carisma-portal .cw-dialog__heading { display: grid; gap: 6px; flex: 1 1 auto; min-width: 0; }
@@ -424,6 +427,7 @@ export const PORTAL_BOOKING_CSS = `
   animation: cw-rise 280ms var(--cw-ease) both;
 }
 .carisma-portal .cw-rs-note { margin-top: -4px; }
+.carisma-portal .cw-rs-late { margin: 0; }
 
 /* ── Reschedule: review bar ──────────────────────────────────────────── */
 .carisma-portal .cw-rs-review { display: grid; gap: 14px; }

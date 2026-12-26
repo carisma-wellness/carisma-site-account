@@ -24,7 +24,7 @@ import { ACCOUNT_BOOKINGS_HREF } from "./panel.js";
 import { linkifyPhones } from "./portal.js";
 import { bookingSkeletonHTML, bookingTreatment, bookingViewParts, buildBookingDetailModel, isActiveBooking, } from "./bookingDetail.js";
 import { buildSlotsModel, venueDateString, venueLocalToUtcIso } from "./reschedule.js";
-import { cancelCall, cancelSummary, cancellationPreviewCall, confirmCall, membershipCall, messageFromError, needsPreview, payBalanceCall, readCancellationPreview, readWalletAvailability, rescheduleCall, slotsCall, walletAvailabilityCall, walletPassCall, } from "./portalActions.js";
+import { cancelCall, cancelSummary, cancellationPreviewCall, confirmCall, membershipCall, messageFromError, LATE_MOVE_NOTE, KEEPS_NOW_ALERT, KEEPS_UNREAD_ALERT, cancelRefusalText, errorCodeOf, payBalanceCall, readCancellationPreview, readWalletAvailability, rescheduleCall, slotsCall, walletAvailabilityCall, walletPassCall, } from "./portalActions.js";
 import { buildDayStrip, cancelBodyHTML, cancelDialogHTML, cancelFootHTML, clockOf, dateWords, dayChipsHTML, dialogFrameHTML, instantWords, rescheduleDialogHTML, rescheduleTimesHTML, reviewBarHTML, } from "./dialogs.js";
 import { buildIcs, icsFileName, icsLocation } from "./ics.js";
 import { installBrandLinkInterceptor } from "./linkInterceptor.js";
@@ -572,11 +572,10 @@ export function mountAccountPortal(doc, opts = {}) {
                     }
                     const model = buildBookingDetailModel(read.state === "failed" ? null : read.body, bookingId);
                     detail = model.found && !model.isMedical ? model : null;
-                    const needPreview = model.found && !model.actions.cancelIsFree && model.actions.canCancel;
                     const parts = bookingViewParts(model, {
                         siteBrand,
                         wallet,
-                        preview: needPreview ? preview : null,
+                        preview,
                         bookHref: opts.bookHref,
                     });
                     paint(portalShellHTML({ view, title: parts.title, lede: parts.lede, body: parts.body, emailMasked, memberName }));
@@ -796,7 +795,7 @@ export function mountAccountPortal(doc, opts = {}) {
                     return;
                 }
                 const newLabel = `${dateWords(selectedDate, "shortMonth")}, ${selectedTime}`;
-                f.innerHTML = reviewBarHTML(oldLabel, newLabel);
+                f.innerHTML = reviewBarHTML(oldLabel, newLabel, false, m.actions.lateWindow ? LATE_MOVE_NOTE : "");
                 f.setAttribute("data-open", "");
             };
             const pressDays = () => {
@@ -948,8 +947,7 @@ export function mountAccountPortal(doc, opts = {}) {
         const m = detail;
         if (!m)
             return;
-        const free = !needsPreview(m.actions);
-        let summary = free ? cancelSummary(null, true, m.policyText) : null;
+        let summary = null;
         const dlg = openDialog(cancelDialogHTML({ startIso: m.startIso, treatment: bookingTreatment(m), summary, canReschedule: canRescheduleNow(m) }), opener);
         if (!dlg)
             return;
@@ -966,17 +964,19 @@ export function mountAccountPortal(doc, opts = {}) {
                 foot.innerHTML = cancelFootHTML(summary);
         };
         qs(dlg, ".cw-btn--primary")?.focus?.();
-        if (!free) {
-            // Not free — or we cannot tell: the server's own figures go in the
-            // sheet before the member can press anything that costs money.
+        // Always the server's own figures, as of now: the page's "free" flag is as old as the page and does not know
+        // about an earlier late change, so a sheet that trusted it said "Free to cancel" and was then refused.
+        const readFigures = (alertFor) => {
             void postJson(fetchImpl, cancellationPreviewCall(m.id)).then((r) => {
                 if (!alive)
                     return;
-                summary = cancelSummary(r.ok ? readCancellationPreview(r.body) : null, false, m.policyText);
-                render();
+                const preview = r.ok ? readCancellationPreview(r.body) : null;
+                summary = cancelSummary(preview, false, m.policyText, m.startIso);
+                render(alertFor?.(preview));
                 qs(dlg, ".cw-btn--primary")?.focus?.();
             });
-        }
+        };
+        readFigures();
         dlg.addEventListener?.("click", (ev) => {
             const t = ev.target;
             if (closestOf(t, "[data-cw-dialog-close]")) {
@@ -1004,11 +1004,16 @@ export function mountAccountPortal(doc, opts = {}) {
                     return;
                 }
                 restore();
-                // 409 on a cancel is the server refusing a fee nobody agreed to — the
-                // policy moved under the member. Never the "time was taken" words.
-                render(r.status === 409
-                    ? "Cancelling now carries a fee we haven't shown you. Close this and open it again to see it before you decide."
-                    : messageFromError(r.body, r.status, GENERIC_FAILURE));
+                if (r.status === 409 && errorCodeOf(r.body) === "FEE_CONSENT_REQUIRED") {
+                    // Money would be kept and she has not agreed to it (24 hours passed while the sheet was open): the sheet
+                    // reads the figures again, and only a second press, under them, agrees.
+                    summary = null;
+                    render();
+                    readFigures((read) => (read ? KEEPS_NOW_ALERT : KEEPS_UNREAD_ALERT));
+                    return;
+                }
+                // Anything else (a payment still going through, already cancelled) is said in the server's own words.
+                render(cancelRefusalText(r.body, r.status, GENERIC_FAILURE));
             });
         });
     };

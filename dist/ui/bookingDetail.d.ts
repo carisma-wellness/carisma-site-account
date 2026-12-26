@@ -8,6 +8,8 @@ export interface BookingActions {
     canCancel: boolean;
     cancelIsFree: boolean;
     freeCancelEndsAt: string | null;
+    /** The visit is under 24 hours away and a cancel now would keep part of what was paid. */
+    lateWindow: boolean;
     canPayBalance: boolean;
     balanceDue: number;
     canRebook: boolean;
@@ -98,7 +100,11 @@ export declare function rebookHref(bookHref: string | undefined, serviceId: stri
 export declare function dueLabel(status: string): string;
 /** The treatment, for page titles and dialog titles. */
 export declare function bookingTreatment(m: BookingDetailModel): string;
-/** The policy line that leads "Changing this booking" — server figures only. */
+/**
+ * The policy line that leads "Changing this booking" — server figures only. The cancellation preview is what a cancel
+ * will really do, so when it is there it decides; `cancelIsFree` alone does not know about an earlier late change.
+ * `null` = the read failed: no claim. Left out (a host that draws without a preview) = the flag.
+ */
 export declare function policyLead(m: BookingDetailModel, preview?: CancellationPreview | null): string;
 export interface BookingViewParts {
     title: string;

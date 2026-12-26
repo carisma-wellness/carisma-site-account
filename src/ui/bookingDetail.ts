@@ -33,6 +33,8 @@ export interface BookingActions {
   canCancel: boolean;
   cancelIsFree: boolean;
   freeCancelEndsAt: string | null;
+  /** The visit is under 24 hours away and a cancel now would keep part of what was paid. */
+  lateWindow: boolean;
   canPayBalance: boolean;
   balanceDue: number;
   canRebook: boolean;
@@ -95,6 +97,7 @@ const NO_ACTIONS: BookingActions = {
   canCancel: false,
   cancelIsFree: false,
   freeCancelEndsAt: null,
+  lateWindow: false,
   canPayBalance: false,
   balanceDue: 0,
   canRebook: false,
@@ -158,6 +161,7 @@ export function readActions(raw: unknown): BookingActions {
     canCancel: a.canCancel === true,
     cancelIsFree: a.cancelIsFree === true,
     freeCancelEndsAt: typeof a.freeCancelEndsAt === "string" ? a.freeCancelEndsAt : null,
+    lateWindow: a.lateWindow === true,
     canPayBalance: a.canPayBalance === true,
     balanceDue: num(a.balanceDue),
     canRebook: a.canRebook === true,
@@ -531,12 +535,18 @@ function actionsHTML(m: BookingDetailModel, primary: BookingPrimary, o: BookingR
   );
 }
 
-/** The policy line that leads "Changing this booking" — server figures only. */
+/**
+ * The policy line that leads "Changing this booking" — server figures only. The cancellation preview is what a cancel
+ * will really do, so when it is there it decides; `cancelIsFree` alone does not know about an earlier late change.
+ * `null` = the read failed: no claim. Left out (a host that draws without a preview) = the flag.
+ */
 export function policyLead(m: BookingDetailModel, preview?: CancellationPreview | null): string {
   const a = m.actions;
   if (!a.canCancel) return "";
-  if (a.cancelIsFree && a.freeCancelEndsAt) return `Free to cancel until ${instantWords(a.freeCancelEndsAt)}.`;
-  if (a.cancelIsFree) return "Free to cancel.";
+  if (preview === null) return "";
+  const kept = preview && (preview.chargeAmount > 0 || preview.forfeitAmount > 0);
+  if (!kept && a.cancelIsFree && a.freeCancelEndsAt) return `Free to cancel until ${instantWords(a.freeCancelEndsAt)}.`;
+  if (!kept && a.cancelIsFree) return "Free to cancel.";
   if (!preview) return "";
   if (preview.chargeAmount > 0) return `Cancelling now costs ${eur(preview.chargeAmount)}.`;
   if (preview.forfeitAmount > 0) return `Cancelling now keeps ${eur(preview.forfeitAmount)} of what you've paid.`;
