@@ -113,7 +113,9 @@ test("the policy line: a €0 points booking in the late window never reads 'Fre
   const fee = { ...FREE_PREVIEW, kind: "LATE", chargeAmount: 20, feeAmount: 20 };
   assert.equal(policyLead(model({ cancelIsFree: false }, 89), fee, late), "Cancelling now loses the 2,180 points on this booking. Cancelling now costs €20.00.");
   // No points on it (or Circle off): exactly the words it always had.
-  assert.equal(policyLead(model({ cancelIsFree: true, freeCancelEndsAt: "2026-11-20T13:00:00Z" }), null, null), "Free to cancel until Fri 20 Nov, 14:00.");
+  assert.equal(policyLead(model({ cancelIsFree: true, freeCancelEndsAt: "2026-11-20T13:00:00Z" }), FREE_PREVIEW, null), "Free to cancel until Fri 20 Nov, 14:00.");
+  // The preview could not be read: the flag alone never claims "free" (a late change leaves it wrong).
+  assert.equal(policyLead(model({ cancelIsFree: true, freeCancelEndsAt: "2026-11-20T13:00:00Z" }), null, null), "");
 });
 
 test("the cancel sheet: points lost head the sheet, never under 'Free to cancel'; back, unknown and not read", () => {

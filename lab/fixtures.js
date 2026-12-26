@@ -288,6 +288,9 @@ export function fixtureFetch(state = "full", { world = "full", status = null, br
     }
     const m = /^\/client\/booking\/appointments\/([^/]+)$/.exec(p);
     if (m) return DETAIL[m[1]] ? ok(DETAIL[m[1]]) : Promise.resolve(new Response(JSON.stringify({ error: "Appointment not found" }), { status: 404 }));
+    // The preview and the booking's own `cancelIsFree` agree, as on the server: a free booking previews free.
+    const pv = /^\/client\/booking\/appointments\/([^/]+)\/cancellation-preview$/.exec(p);
+    if (pv && DETAIL[pv[1]]?.actions?.cancelIsFree) return ok({ kind: "FREE", feeAmount: 0, forfeitAmount: 0, refundAmount: 0, chargeAmount: 0, cardLast4: null, policyText: "" });
     if (/cancellation-preview$/.test(p)) return ok({ kind: "LATE_CANCEL", feeAmount: 60, forfeitAmount: 0, chargeAmount: 60, cardLast4: "4242", policyText: "Later cancellations are charged 50%." });
     if (p === "/client/booking/slots") return ok(SLOTS(u.searchParams.get("date")));
     if (FX.has("staff") && p === "/client/booking/staff") return ok(STAFF);
