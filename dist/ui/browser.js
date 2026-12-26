@@ -29,7 +29,7 @@ import { ACCOUNT_BOOKINGS_HREF } from "./panel.js";
 import { linkifyPhones } from "./portal.js";
 import { bookingSkeletonHTML, bookingTreatment, bookingViewParts, buildBookingDetailModel, isActiveBooking, policyLead, } from "./bookingDetail.js";
 import { buildSlotsModel, venueDateString, venueLocalToUtcIso } from "./reschedule.js";
-import { cancelCall, cancelSummary, circleBirthdayCall, circleBirthdayReadCall, circleComfortCall, circleComfortReadCall, circleWhatsappCall, circleWhatsappReadCall, circleLeaveCall, circleLeavePreviewCall, circleOffersCall, circleRejoinCall, errorCodeOf, cancellationPreviewCall, confirmCall, membershipCall, messageFromError, needsPreview, payBalanceCall, isTakenTimeRefusal, packageBookCall, packageBookFailureMessage, packagePayCall, packagePayConfirmCall, packageReturnFrom, invoicePayCall, invoicePayConfirmCall, invoiceReturnFrom, statementPayFailureMessage, readBookedAppointmentId, readCheckoutUrl, readCancellationPreview, readWalletAvailability, LATE_MOVE_NOTE, rescheduleCall, slotsCall, readStaffList, staffCall, walletAvailabilityCall, walletPassCall, circleInstagramCall, circlePointsBookingsCall, circleWalletCardCall, } from "./portalActions.js";
+import { cancelCall, cancelSummary, circleBirthdayCall, circleBirthdayReadCall, circleComfortCall, circleComfortReadCall, circleWhatsappCall, circleWhatsappReadCall, circleLeaveCall, circleLeavePreviewCall, circleOffersCall, circleRejoinCall, errorCodeOf, cancellationPreviewCall, confirmCall, membershipCall, messageFromError, payBalanceCall, isTakenTimeRefusal, packageBookCall, packageBookFailureMessage, packagePayCall, packagePayConfirmCall, packageReturnFrom, invoicePayCall, invoicePayConfirmCall, invoiceReturnFrom, statementPayFailureMessage, readBookedAppointmentId, readCheckoutUrl, readCancellationPreview, readWalletAvailability, LATE_MOVE_NOTE, KEEPS_NOW_ALERT, KEEPS_UNREAD_ALERT, cancelRefusalText, rescheduleCall, slotsCall, readStaffList, staffCall, walletAvailabilityCall, walletPassCall, circleInstagramCall, circlePointsBookingsCall, circleWalletCardCall, } from "./portalActions.js";
 import { circleSaysOff, POINTS_CANCEL_NOT_READ, pointsCancelLine, readPointsBookings, } from "./circlePointsCancel.js";
 import { buildDayStrip, cancelBodyHTML, cancelDialogHTML, cancelFootHTML, clockOf, dateWords, dayChipsHTML, dialogFrameHTML, instantWords, packageBookBarHTML, packageBookDialogHTML, rescheduleDialogHTML, rescheduleTimesHTML, reviewBarHTML, } from "./dialogs.js";
 import { buildIcs, icsFileName, icsLocation } from "./ics.js";
@@ -1347,9 +1347,8 @@ function mountAccountPortalOnce(doc, opts) {
             identity = { emailMasked, memberName };
             if (view === "booking" && bookingId) {
                 const id = encodeURIComponent(bookingId);
-                // The preview is read beside the booking, not after it: it is only
-                // USED when the server says cancelling is not free, but waiting for
-                // the booking to find that out would cost a whole round trip.
+                // The preview is read beside the booking, not after it. It decides the
+                // "Free to cancel" line; the booking's own flag misses an earlier late change.
                 const previewRead = postJson(fetchImpl, cancellationPreviewCall(bookingId)).then((r) => r.ok ? readCancellationPreview(r.body) : null);
                 // Circle v2: what cancelling does to the points that paid it — asked once the member read says live,
                 // or failed (off: no request at all, the page byte for byte as before). Within its budget; a verdict that
@@ -1375,11 +1374,10 @@ function mountAccountPortalOnce(doc, opts) {
                     detail = model.found && !model.isMedical ? model : null;
                     detailPoints = pointsItems;
                     detailPointsFor = model.id;
-                    const needPreview = model.found && !model.actions.cancelIsFree && model.actions.canCancel;
                     const parts = bookingViewParts(model, {
                         siteBrand,
                         wallet,
-                        preview: needPreview ? preview : null,
+                        preview,
                         bookHref: opts.bookHref,
                         points: pointsLineFor(pointsItems, model.id),
                     });
@@ -1392,7 +1390,7 @@ function mountAccountPortalOnce(doc, opts) {
                             if (late === "failed" || loadNo !== bookingLoadNo || !current() || detail !== model)
                                 return;
                             detailPoints = late;
-                            sayPolicyLead(policyLead(model, needPreview ? preview : null, pointsLineFor(late, model.id)));
+                            sayPolicyLead(policyLead(model, preview, pointsLineFor(late, model.id)));
                         });
                     }
                 });
@@ -2132,7 +2130,6 @@ function mountAccountPortalOnce(doc, opts) {
         const m = detail;
         if (!m)
             return;
-        const free = !needsPreview(m.actions);
         /* Circle v2: the points on this booking. The page's own read when it was for THIS booking (its deadline checked
            against now); a sheet opened from a list card asks for them and WAITS (a "Free to cancel" must never show
            first for a booking her points paid). Off — the site has no Circle, or her member read said not live — the
@@ -2145,8 +2142,8 @@ function mountAccountPortalOnce(doc, opts) {
         const askPoints = !circleOff && (!pointsKnown || points !== null);
         let pointsRead = !askPoints || pointsKnown;
         let preview = null;
-        let previewRead = free;
-        const compute = () => previewRead && pointsRead ? cancelSummary(free ? null : preview, free, m.policyText, points) : null;
+        let previewRead = false;
+        const compute = () => previewRead && pointsRead ? cancelSummary(preview, false, m.policyText, points, m.startIso) : null;
         let summary = compute();
         const dlg = openDialog(cancelDialogHTML({ startIso: m.startIso, treatment: bookingTreatment(m), summary, canReschedule: canRescheduleNow(m) }), opener);
         if (!dlg)
@@ -2164,19 +2161,21 @@ function mountAccountPortalOnce(doc, opts) {
                 foot.innerHTML = cancelFootHTML(summary);
         };
         qs(dlg, ".cw-btn--primary")?.focus?.();
-        if (!free) {
-            // Not free — or we cannot tell: the server's own figures go in the
-            // sheet before the member can press anything that costs money.
+        // Always the server's own figures, as of now: the page's "free" flag is as old as the page and does not know
+        // about an earlier late change, so a sheet that trusted it said "Free to cancel" and was then refused.
+        const readFigures = (alertFor) => {
+            previewRead = false;
             void postJson(fetchImpl, cancellationPreviewCall(m.id)).then((r) => {
                 if (!alive)
                     return;
                 preview = r.ok ? readCancellationPreview(r.body) : null;
                 previewRead = true;
                 summary = compute();
-                render();
+                render(alertFor?.(preview));
                 qs(dlg, ".cw-btn--primary")?.focus?.();
             });
-        }
+        };
+        readFigures();
         if (askPoints) {
             // Ask the server: its verdict as of now (a late cancel's share), or the first read for a list card's booking.
             void readPointsFor(m.id).then((fresh) => {
@@ -2220,11 +2219,16 @@ function mountAccountPortalOnce(doc, opts) {
                     return;
                 }
                 restore();
-                // 409 on a cancel is the server refusing a fee nobody agreed to — the
-                // policy moved under the member. Never the "time was taken" words.
-                render(r.status === 409
-                    ? "Cancelling now keeps part of what you paid, and we haven't shown you how much. Close this and open it again to see it before you decide."
-                    : messageFromError(r.body, r.status, GENERIC_FAILURE));
+                if (r.status === 409 && errorCodeOf(r.body) === "FEE_CONSENT_REQUIRED") {
+                    // Money would be kept and she has not agreed to it (24 hours passed while the sheet was open): the sheet
+                    // reads the figures again, and only a second press, under them, agrees.
+                    summary = null;
+                    render();
+                    readFigures((read) => (read ? KEEPS_NOW_ALERT : KEEPS_UNREAD_ALERT));
+                    return;
+                }
+                // Anything else (a payment still going through, already cancelled) is said in the server's own words.
+                render(cancelRefusalText(r.body, r.status, GENERIC_FAILURE));
             });
         });
     };

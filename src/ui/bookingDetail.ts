@@ -561,11 +561,17 @@ function actionsHTML(m: BookingDetailModel, primary: BookingPrimary, o: BookingR
   );
 }
 
-/** The money part of the policy line: the server's `actions` and cancellation preview only. */
+/**
+ * The money part of the policy line. The cancellation preview is what a cancel will really do, so when it is there it
+ * decides; `cancelIsFree` alone does not know about an earlier late change. `null` = the read failed: no claim. Left
+ * out (a host that draws without a preview) = the flag.
+ */
 function moneyLead(m: BookingDetailModel, preview?: CancellationPreview | null): string {
   const a = m.actions;
-  if (a.cancelIsFree && a.freeCancelEndsAt) return `Free to cancel until ${instantWords(a.freeCancelEndsAt)}.`;
-  if (a.cancelIsFree) return "Free to cancel.";
+  if (preview === null) return "";
+  const kept = preview && (preview.chargeAmount > 0 || preview.forfeitAmount > 0);
+  if (!kept && a.cancelIsFree && a.freeCancelEndsAt) return `Free to cancel until ${instantWords(a.freeCancelEndsAt)}.`;
+  if (!kept && a.cancelIsFree) return "Free to cancel.";
   if (!preview) return "";
   if (preview.chargeAmount > 0) return `Cancelling now costs ${eur(preview.chargeAmount)}.`;
   if (preview.forfeitAmount > 0) return `Cancelling now keeps ${eur(preview.forfeitAmount)} of what you've paid.`;
