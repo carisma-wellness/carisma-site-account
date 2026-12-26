@@ -263,21 +263,32 @@ export function readCancellationPreview(body) {
         : envelope);
     const o = inner && typeof inner === "object" ? inner : {};
     const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const sum = (...v) => Math.round(v.reduce((t, x) => t + n(x), 0) * 100) / 100;
     return {
         kind: typeof o.kind === "string" ? o.kind : "",
         feeAmount: n(o.feeAmount),
-        forfeitAmount: n(o.forfeitAmount),
+        // "Half of what you paid" covers every way of paying: the server splits the kept and returned shares by card,
+        // wallet credit and membership balance, so all three are read. Absent on an older answer = 0.
+        forfeitAmount: sum(o.forfeitAmount, o.creditKeep, o.storedValueKeep),
         chargeAmount: n(o.chargeAmount),
         cardLast4: typeof o.cardLast4 === "string" ? o.cardLast4 : null,
         policyText: typeof o.policyText === "string" ? o.policyText : "",
-        refundAmount: n(o.refundAmount),
+        refundAmount: sum(o.refundAmount, o.creditRefund, o.storedValueRefund),
     };
 }
 /**
- * What the guest reads before they confirm a change inside 24 hours.
- * Written for the club's voice: half the deposit already taken, not a warning label.
+ * Appointment cancellation policy (Mert, 26 Dec 2026): more than 24 hours before, everything back; within 24 hours,
+ * half of what they PAID (deposit or full price alike); a no-show, nothing. Never a charge on top. The server's own
+ * policy sentence (`policyText`) says the same.
  */
-export const LATE_WINDOW_SENTENCE = "If you move or cancel your visit inside 24 hours, we keep half the deposit already taken.";
+export const LATE_CANCEL_SENTENCE = "Cancel within 24 hours of your appointment and we refund half of what you paid.";
+/** Beside the buttons inside 24 hours: the cancel rule, and that a move is not a cancel. */
+export const LATE_WINDOW_SENTENCE = `${LATE_CANCEL_SENTENCE} If you move it instead, what you paid moves with it.`;
+/**
+ * In the move sheet inside 24 hours, before they confirm. This is what the server does (`k22.ts`, `clientLateFee.ts`):
+ * the move keeps nothing, and a booking moved inside 24 hours counts as "within 24 hours" on any later cancel.
+ */
+export const LATE_MOVE_NOTE = "What you paid moves with your appointment. If you cancel after this move, we refund half of what you paid, whatever the new time.";
 const money = (n) => {
     try {
         return new Intl.NumberFormat("en-MT", { style: "currency", currency: "EUR" }).format(n);
@@ -304,8 +315,8 @@ export function cancelQuestion(p) {
     }
     if (p.forfeitAmount > 0) {
         lines.push(p.refundAmount > 0
-            ? `${money(p.refundAmount)} comes back. ${money(p.forfeitAmount)} of the deposit stays.`
-            : `${money(p.forfeitAmount)} of the deposit stays.`);
+            ? `${money(p.refundAmount)} comes back. ${money(p.forfeitAmount)} is kept.`
+            : `${money(p.forfeitAmount)} is kept.`);
     }
     if (p.chargeAmount <= 0 && p.forfeitAmount <= 0) {
         lines.push("There's nothing to pay.");
@@ -417,7 +428,7 @@ function moneyCancelSummary(preview, free, fallbackPolicy = "") {
             headline: null,
             amount: null,
             tone: "neutral",
-            lines: ["We couldn't check whether a fee applies just now. If one does, we'll ask you before anything is charged."],
+            lines: ["We couldn't check how much you'd get back just now. If we'd keep part of what you paid, we'll tell you before anything is cancelled."],
             policyText,
             confirmLabel: "Cancel booking",
             acceptFee: false,
@@ -430,10 +441,10 @@ function moneyCancelSummary(preview, free, fallbackPolicy = "") {
             : `A charge of ${money(preview.chargeAmount)} applies.`);
     }
     if (preview.forfeitAmount > 0) {
-        lines.unshift(LATE_WINDOW_SENTENCE);
+        lines.unshift(LATE_CANCEL_SENTENCE);
         lines.push(preview.refundAmount > 0
-            ? `${money(preview.refundAmount)} comes back. ${money(preview.forfeitAmount)} of the deposit stays.`
-            : `${money(preview.forfeitAmount)} of the deposit stays.`);
+            ? `${money(preview.refundAmount)} comes back. ${money(preview.forfeitAmount)} is kept.`
+            : `${money(preview.forfeitAmount)} is kept.`);
     }
     if (preview.chargeAmount <= 0 && preview.forfeitAmount <= 0) {
         return {
