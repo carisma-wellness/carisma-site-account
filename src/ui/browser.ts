@@ -133,7 +133,7 @@ import {
   readCheckoutUrl,
   readCancellationPreview,
   readWalletAvailability,
-  LATE_WINDOW_SENTENCE,
+  LATE_MOVE_NOTE,
   rescheduleCall,
   slotsCall,
   readStaffList,
@@ -2043,21 +2043,10 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
       let selectedTime: string | null = null;
       let alert: string | null = null;
       let chosenStaff: string | null = m.staffId;
-      let lateNote = "";
-      if (m.actions.lateWindow) {
-        void postJson(fetchImpl, cancellationPreviewCall(m.id)).then((r) => {
-          if (!alive || !r.ok) return;
-          const preview = readCancellationPreview(r.body);
-          if (preview.forfeitAmount > 0) {
-            const kept = preview.forfeitAmount.toFixed(2);
-            const back = preview.refundAmount > 0 ? ` €${preview.refundAmount.toFixed(2)} comes back.` : "";
-            lateNote = `${LATE_WINDOW_SENTENCE} We'll keep €${kept}.${back}`;
-          } else {
-            lateNote = " ";
-          }
-          renderReview();
-        });
-      }
+      // A move inside 24 hours keeps nothing today; the note says what a later cancel gives back.
+      let lateNote = m.actions.lateWindow ? LATE_MOVE_NOTE : "";
+      // Sent only after the server itself has said a move keeps money and the member has read that sentence.
+      let acceptLateFee = false;
       const taken = new Map<string, string[]>();
       const cache = new Map<string, SlotsModel | "failed">();
       const ctx = {
@@ -2180,11 +2169,10 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
         const startTime = venueLocalToUtcIso(selectedDate, selectedTime, zone);
         if (!startTime) return;
         const time = selectedTime;
-        if (m.actions.lateWindow && !lateNote) return;
         const restore = setBusy(btn, "Moving…");
         void postJson(fetchImpl, rescheduleCall(m.id, startTime, {
           staffId: chosenStaff,
-          acceptLateFee: m.actions.lateWindow && lateNote.length > 0,
+          acceptLateFee,
         })).then((r) => {
           if (!alive) return;
           if (r.ok) {
@@ -2204,6 +2192,13 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
             return;
           }
           restore();
+          if (r.status === 409 && errorCodeOf(r.body) === "FEE_CONSENT_REQUIRED") {
+            // The rule on the server has changed: its sentence replaces ours, and only a second press agrees to it.
+            lateNote = messageFromError(r.body, r.status, GENERIC_FAILURE);
+            acceptLateFee = true;
+            renderReview();
+            return;
+          }
           if (r.status === 409) {
             // Taken between reading the day and pressing Move: say which time,
             // hide it, and keep the sheet open on the same day.
@@ -2620,7 +2615,7 @@ function mountAccountPortalOnce(doc: MinimalDocument, opts: PortalMountOptions):
         // policy moved under the member. Never the "time was taken" words.
         render(
           r.status === 409
-            ? "Cancelling now carries a fee we haven't shown you. Close this and open it again to see it before you decide."
+            ? "Cancelling now keeps part of what you paid, and we haven't shown you how much. Close this and open it again to see it before you decide."
             : messageFromError(r.body, r.status, GENERIC_FAILURE),
         );
       });

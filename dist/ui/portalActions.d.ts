@@ -150,10 +150,18 @@ export interface CancellationPreview {
 }
 export declare function readCancellationPreview(body: unknown): CancellationPreview;
 /**
- * What the guest reads before they confirm a change inside 24 hours.
- * Written for the club's voice: half the deposit already taken, not a warning label.
+ * Appointment cancellation policy (Mert, 26 Dec 2026): more than 24 hours before, everything back; within 24 hours,
+ * half of what they PAID (deposit or full price alike); a no-show, nothing. Never a charge on top. The server's own
+ * policy sentence (`policyText`) says the same.
  */
-export declare const LATE_WINDOW_SENTENCE = "If you move or cancel your visit inside 24 hours, we keep half the deposit already taken.";
+export declare const LATE_CANCEL_SENTENCE = "Cancel within 24 hours of your appointment and we refund half of what you paid.";
+/** Beside the buttons inside 24 hours: the cancel rule, and that a move is not a cancel. */
+export declare const LATE_WINDOW_SENTENCE = "Cancel within 24 hours of your appointment and we refund half of what you paid. If you move it instead, what you paid moves with it.";
+/**
+ * In the move sheet inside 24 hours, before they confirm. This is what the server does (`k22.ts`, `clientLateFee.ts`):
+ * the move keeps nothing, and a booking moved inside 24 hours counts as "within 24 hours" on any later cancel.
+ */
+export declare const LATE_MOVE_NOTE = "What you paid moves with your appointment. If you cancel after this move, we refund half of what you paid, whatever the new time.";
 /**
  * The question put to the member before a cancellation.
  *

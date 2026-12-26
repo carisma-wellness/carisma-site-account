@@ -196,14 +196,15 @@ test("a booking that cannot move says why, with the phone as a link", () => {
   assert.doesNotMatch(page({ status: "COMPLETED", actions: { ...OPEN, canReschedule: false, reason: "closed" } }), /cw-reason/);
 });
 
-test("inside a day the half-deposit sentence sits with both buttons", () => {
+test("inside a day the cancel rule (half of what they paid) and the move line sit with both buttons", () => {
   const near = page({ actions: { ...OPEN, lateWindow: true, contact: "call Carisma Spa on +35627802062" } });
-  assert.match(near, /half the deposit already taken/);
+  assert.match(near, /Cancel within 24 hours of your appointment and we refund half of what you paid\. If you move it instead, what you paid moves with it\./);
+  assert.doesNotMatch(near, /deposit/);
   assert.match(near, /data-cw-action="reschedule"/);
   assert.match(near, /data-cw-action="cancel"/);
   assert.match(near, /href="tel:\+35627802062"/);
   const far = page({ actions: { ...OPEN, lateWindow: false } });
-  assert.doesNotMatch(far, /half the deposit/);
+  assert.doesNotMatch(far, /half of what you paid/);
   assert.match(far, /data-cw-action="reschedule"/);
   assert.match(far, /data-cw-action="cancel"/);
 });
