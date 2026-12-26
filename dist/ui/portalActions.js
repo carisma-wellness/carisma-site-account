@@ -128,14 +128,37 @@ export function readCancellationPreview(body) {
         : envelope);
     const o = inner && typeof inner === "object" ? inner : {};
     const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const sum = (...v) => Math.round(v.reduce((t, x) => t + n(x), 0) * 100) / 100;
     return {
         kind: typeof o.kind === "string" ? o.kind : "",
         feeAmount: n(o.feeAmount),
-        forfeitAmount: n(o.forfeitAmount),
+        // "Half of what you paid" covers every way of paying: the server splits the kept and returned shares by card,
+        // wallet credit and membership balance, so all three are read. Absent on an older answer = 0.
+        forfeitAmount: sum(o.forfeitAmount, o.creditKeep, o.storedValueKeep),
         chargeAmount: n(o.chargeAmount),
         cardLast4: typeof o.cardLast4 === "string" ? o.cardLast4 : null,
         policyText: typeof o.policyText === "string" ? o.policyText : "",
+        refundAmount: sum(o.refundAmount, o.creditRefund, o.storedValueRefund),
     };
+}
+/**
+ * Appointment cancellation policy (Mert, 26 Dec 2026): more than 24 hours before, everything back; within 24 hours,
+ * half of what they PAID (deposit or full price alike); a no-show, nothing. Never a charge on top. The server's own
+ * policy sentence (`policyText`) says the same.
+ */
+export const LATE_CANCEL_SENTENCE = "Cancel within 24 hours of your appointment and we refund half of what you paid.";
+/**
+ * In the move sheet inside 24 hours, before they confirm. The move itself keeps nothing. The server then counts a later
+ * cancel as "within 24 hours" (`k22.ts`), a rule Mert has not confirmed and Slimming's terms 18.9 word differently: so
+ * this warns, promises no rule, and the cancel sheet shows the server's exact figures.
+ */
+export const LATE_MOVE_NOTE = "What you paid moves with your appointment. If you cancel it later, you may get back only half of what you paid. We'll show you the exact amount before you decide.";
+/** Money is kept although the visit is more than 24 hours away: only an earlier late change does that. */
+export const CHANGED_LATE_SENTENCE = "This booking was changed less than 24 hours before its earlier time, so part of what you paid is kept.";
+/** Why the server keeps money on a cancel now, by the visit's own clock. */
+function keptBecause(startIso, now) {
+    const ms = Date.parse(startIso) - now;
+    return Number.isFinite(ms) && ms >= 24 * 3_600_000 ? CHANGED_LATE_SENTENCE : LATE_CANCEL_SENTENCE;
 }
 const money = (n) => {
     try {
@@ -162,7 +185,9 @@ export function cancelQuestion(p) {
             : `A charge of ${money(p.chargeAmount)} applies.`);
     }
     if (p.forfeitAmount > 0) {
-        lines.push(`${money(p.forfeitAmount)} of what you've already paid is kept.`);
+        lines.push(p.refundAmount > 0
+            ? `${money(p.refundAmount)} comes back. ${money(p.forfeitAmount)} is kept.`
+            : `${money(p.forfeitAmount)} is kept.`);
     }
     if (p.chargeAmount <= 0 && p.forfeitAmount <= 0) {
         lines.push("There's nothing to pay.");
@@ -172,13 +197,8 @@ export function cancelQuestion(p) {
     return lines.join("\n\n");
 }
 /**
- * Whether we must read the preview before asking.
- *
- * `cancelIsFree` is the server's own verdict and it is the only input: asking
- * the member to wait for a network call to be told "this is free" is a worse
- * page, and guessing that a late cancel is free is a charge they did not agree
- * to. When `actions` is missing entirely we read the preview — the cautious
- * side of an unknown.
+ * What the booking's own `cancelIsFree` flag says. A hint only: it is as old as the page and does not know about an
+ * earlier late change, so the account's own pages and cancel sheet always go by the cancellation preview.
  */
 export function needsPreview(actions) {
     return actions?.cancelIsFree !== true;
@@ -203,13 +223,18 @@ export function messageFromError(body, status, fallback) {
         return "Please sign in again to change this booking.";
     return fallback;
 }
+/** The cancel was refused because money would be kept: the sheet has just been redrawn with the figures as of now. */
+export const KEEPS_NOW_ALERT = "Cancelling now keeps part of what you paid. Please check the amount, then decide.";
+/** The same refusal, and the figures could not be read either. */
+export const KEEPS_UNREAD_ALERT = "Cancelling now keeps part of what you paid, and we couldn't read how much. Nothing has been cancelled. Try again in a moment, or call us.";
+/** Any other refusal of a cancel, in the server's words. Never the "that time has just been taken" line. */
+export const cancelRefusalText = (body, status, fallback) => messageFromError(body, status === 409 ? 400 : status, fallback);
 /**
- * What the cancel sheet says. `preview` is the server's
- * `cancellation-preview`; `free` is `actions.cancelIsFree`. When `free` is
- * true we never read the preview (the server has already said so), and when
- * the preview could not be read we say so instead of implying it is free.
+ * What the cancel sheet says. `preview` is the server's `cancellation-preview`. When it could not be read we say so
+ * instead of implying it is free (`free` is for a caller that has no preview to read; the account's sheet has one).
+ * `startIso` picks the reason shown when money is kept.
  */
-export function cancelSummary(preview, free, fallbackPolicy = "") {
+export function cancelSummary(preview, free, fallbackPolicy = "", startIso = "") {
     const policyText = (preview && preview.policyText) || fallbackPolicy || "";
     if (free && !preview) {
         return {
@@ -227,7 +252,7 @@ export function cancelSummary(preview, free, fallbackPolicy = "") {
             headline: null,
             amount: null,
             tone: "neutral",
-            lines: ["We couldn't check whether a fee applies just now. If one does, we'll ask you before anything is charged."],
+            lines: ["We couldn't check how much you'd get back just now. If we'd keep part of what you paid, we'll tell you before anything is cancelled."],
             policyText,
             confirmLabel: "Cancel booking",
             acceptFee: false,
@@ -239,8 +264,12 @@ export function cancelSummary(preview, free, fallbackPolicy = "") {
             ? `We'll charge ${money(preview.chargeAmount)} to the card ending ${preview.cardLast4}.`
             : `A charge of ${money(preview.chargeAmount)} applies.`);
     }
-    if (preview.forfeitAmount > 0)
-        lines.push(`${money(preview.forfeitAmount)} of what you've already paid is kept.`);
+    if (preview.forfeitAmount > 0) {
+        lines.unshift(keptBecause(startIso, Date.now()));
+        lines.push(preview.refundAmount > 0
+            ? `${money(preview.refundAmount)} comes back. ${money(preview.forfeitAmount)} is kept.`
+            : `${money(preview.forfeitAmount)} is kept.`);
+    }
     if (preview.chargeAmount <= 0 && preview.forfeitAmount <= 0) {
         return {
             headline: "Free to cancel",

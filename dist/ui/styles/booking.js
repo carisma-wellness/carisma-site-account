@@ -429,6 +429,7 @@ export const PORTAL_BOOKING_CSS = `
   animation: cw-rise 280ms var(--cw-ease) both;
 }
 .carisma-portal .cw-rs-note { margin-top: -4px; }
+.carisma-portal .cw-rs-late { margin: 0; }
 
 /* ── Reschedule: review bar ──────────────────────────────────────────── */
 .carisma-portal .cw-rs-review { display: grid; gap: 14px; }
