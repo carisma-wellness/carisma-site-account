@@ -275,11 +275,18 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
   // knew about. Then the server's payment block, which knows a deposit from
   // the whole price. The ticket's own figures only on an unpaid hold (its
   // checkout asked for the deposit) and on an older backend.
+  // A session booked from her own package is asked for nothing (`amountToPay`
+  // 0), but the block does not know the package and answers UNPAID with the
+  // full price: that is not a debt.
+  const covered =
+    payment?.status === "UNPAID" && a.amountToPay != null && num(a.amountToPay) === 0 && num(a.amountPaid) === 0;
   const due =
     actions.balanceDue > 0
       ? actions.balanceDue
       : payment && a.status !== "PENDING"
-        ? payment.amountDue
+        ? covered
+          ? 0
+          : payment.amountDue
         : Math.max(0, num(a.amountToPay) - paid);
 
   return {
@@ -518,13 +525,14 @@ function paymentFact(m: BookingDetailModel): { label: string; valueHTML: string;
   if (p && p.refunded > 0) {
     return p.status === "REFUNDED"
       ? settled(p.refunded, "Refunded", "neutral")
-      : settled(p.refunded, "Partly refunded", "neutral", row("Paid", eur(m.paid), " is-muted"));
+      : settled(p.refunded, "Partly refunded", "neutral", m.paid > 0 ? row("Paid", eur(m.paid), " is-muted") : "");
   }
-  // Cancelled or missed with the money kept: what was paid, never the full price.
-  if (p?.status === "PAID_ON_CANCELLED") return settled(m.paid, "Paid", "neutral");
+  // Cancelled or missed with the money kept: what was paid, never the full price. A membership credit paid no money.
+  if (p?.status === "PAID_ON_CANCELLED" && m.paid > 0) return settled(m.paid, "Paid", "neutral");
   // Without the server's word (an older backend) the ticket's figures decide, as before.
   if (p ? p.status === "PAID" : m.total > 0 || m.paid > 0) return settled(Math.max(m.paid, m.total), "Paid in full", "ok");
-  if (m.status === "CANCELLED") return null;
+  // Silent on a visit that did not happen: after a missed one a fee can still be raised.
+  if (m.status === "CANCELLED" || (p && m.status === "NO_SHOW")) return null;
   return { label: "Payment", id, valueHTML: `<span class="cw-bk-money__free">Nothing to pay for this visit.</span>` };
 }
 

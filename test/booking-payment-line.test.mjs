@@ -77,13 +77,58 @@ test("cancelled or missed, the money kept: what was paid, not the full price", (
   }
 });
 
-test("covered by a membership or a package: nothing to pay", () => {
+test("covered by a membership credit: nothing to pay", () => {
   const payment = pay({ status: "NO_PAYMENT_DUE", amountPaid: 0, method: "MEMBERSHIP_CREDIT" });
   for (const amountToPay of [0, 99]) {
     const said = line({ amountToPay, amountPaid: 0, payment });
     assert.match(said, /Nothing to pay for this visit\./);
     assert.doesNotMatch(said, /€/);
   }
+});
+
+// A member's own "book a session" on a package she owns: the server asks for nothing (amountToPay 0) but its payment
+// block does not know the package and answers the full price as unpaid.
+const FROM_PACKAGE = {
+  status: "CONFIRMED", totalAmount: 89, amountToPay: 0, amountPaid: 0,
+  payment: { status: "UNPAID", type: "FULL", isSettled: false, isClosed: false, amountPaid: 0, amountDue: 89, totalAmount: 89, depositAmount: null, paidAt: null, method: null, methods: [], refund: null },
+};
+
+test("a session booked from her own package: nothing to pay, before and after the visit", () => {
+  for (const over of [FROM_PACKAGE, { ...FROM_PACKAGE, status: "COMPLETED", actions: PAST }]) {
+    const said = line(over);
+    assert.match(said, /Nothing to pay for this visit\./);
+    assert.doesNotMatch(said, /€|To pay/);
+    assert.equal(read(over).due, 0);
+  }
+});
+
+test("CONTROL: only an explicit zero means covered: an unpaid visit still says To pay", () => {
+  assert.match(line({ ...FROM_PACKAGE, amountToPay: 89 }), /€89\.00 To pay/);
+  assert.match(line({ ...FROM_PACKAGE, amountToPay: undefined }), /€89\.00 To pay/);
+  assert.match(line({ ...FROM_PACKAGE, amountToPay: null }), /€89\.00 To pay/);
+});
+
+test("CONTROL: extras rung up on a package visit are still owed", () => {
+  const over = { ...FROM_PACKAGE, status: "COMPLETED", actions: { ...PAST, canPayBalance: true, balanceDue: 12 }, payment: { ...FROM_PACKAGE.payment, amountDue: 12 } };
+  assert.match(line(over), /€12\.00/);
+  assert.equal(bookingPrimary(read(over)), "pay");
+});
+
+test("cancelled or missed after a membership credit paid it: no line, never €0.00 Paid", () => {
+  for (const status of ["CANCELLED", "NO_SHOW"]) {
+    assert.equal(line({ status, amountToPay: 0, amountPaid: 0, actions: PAST, payment: pay({ status: "PAID_ON_CANCELLED", isClosed: true, isSettled: false, amountPaid: 0, method: "MEMBERSHIP_CREDIT" }) }), "");
+  }
+});
+
+test("missed, never paid, no fee raised: the page stays silent, because a fee can still come", () => {
+  const over = { status: "NO_SHOW", amountToPay: 99, amountPaid: 0, actions: PAST, payment: pay({ status: "NO_PAYMENT_DUE", isClosed: true, amountPaid: 0, paidAt: null, method: null }) };
+  assert.equal(line(over), "");
+  assert.doesNotMatch(bookingDetailHTML(read(over), { now: NOW }), /Fee owed|Missed-visit fee/);
+});
+
+test("CONTROL: a missed-visit fee the server did raise is still named", () => {
+  const said = line({ status: "NO_SHOW", amountToPay: 99, amountPaid: 0, actions: { ...PAST, canPayBalance: true, balanceDue: 49.5 }, payment: pay({ status: "NO_PAYMENT_DUE", isClosed: true, amountPaid: 0, paidAt: null, method: null }) });
+  assert.match(said, /€49\.50 Missed-visit fee/);
 });
 
 test("part covered by a package: the three figures add up", () => {
@@ -112,4 +157,5 @@ test("CONTROL: an unpaid hold still names what its checkout asked for", () => {
 test("CONTROL: an older server without the payment block draws exactly what it drew before", () => {
   assert.match(line({ payment: undefined }), /€99\.00 Paid in full/);
   assert.match(line({ payment: undefined, amountPaid: 40 }), /€59\.00/);
+  assert.match(line({ payment: undefined, status: "NO_SHOW", amountPaid: 0, actions: PAST }), /€99\.00 Missed-visit fee/);
 });
