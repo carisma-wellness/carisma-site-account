@@ -45,6 +45,19 @@ export interface BookingActions {
   reason: string | null;
 }
 
+/**
+ * The server's own word on this visit's money (backend appointmentPayment.ts), the block the Customer App shows.
+ * `amountToPay` on the ticket cannot stand in for it: on a deposit booking that is only the deposit, so "nothing left
+ * of amountToPay" read "Paid in full" on a visit with €79.20 still to pay.
+ */
+export interface BookingPayment {
+  /** PAID · DEPOSIT_PAID · PART_PAID · UNPAID · NO_PAYMENT_DUE · REFUNDED · PART_REFUNDED · PAID_ON_CANCELLED */
+  status: string;
+  amountPaid: number;
+  amountDue: number;
+  refunded: number;
+}
+
 export interface BookingServiceLine {
   /** The catalogue id. What /booking/slots qualifies its staff pool by. */
   serviceId: string | null;
@@ -74,6 +87,10 @@ export interface BookingDetailModel {
   total: number;
   paid: number;
   due: number;
+  /** What the ticket itself still asks for. It does not know credits, so it can be more than she really owes. */
+  stillAsked: number;
+  /** Null on an older backend: the page then falls back to the ticket's figures. */
+  payment: BookingPayment | null;
   actions: BookingActions;
   /** The brand's own policy sentence, verbatim from CarismaSoft. */
   policyText: string;
@@ -184,6 +201,14 @@ function clockMinutes(start: string, end: string): number | null {
   return Number.isFinite(a) && Number.isFinite(b) && b > a ? Math.round((b - a) / 60_000) : null;
 }
 
+function readPayment(raw: unknown): BookingPayment | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  if (!str(p.status)) return null;
+  const refund = p.refund && typeof p.refund === "object" ? (p.refund as Record<string, unknown>) : {};
+  return { status: str(p.status), amountPaid: num(p.amountPaid), amountDue: num(p.amountDue), refunded: num(refund.amount) };
+}
+
 export function buildBookingDetailModel(body: unknown, id: string): BookingDetailModel {
   const inner = unwrapEnvelope(body);
   if (!inner || typeof inner !== "object") {
@@ -203,6 +228,8 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
       total: 0,
       paid: 0,
       due: 0,
+      stillAsked: 0,
+      payment: null,
       actions: NO_ACTIONS,
       policyText: "",
       bookingRef: null,
@@ -242,13 +269,29 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
   }));
 
   const total = num(a.totalAmount);
-  const paid = num(a.amountPaid);
+  const payment = readPayment(a.payment);
+  const paid = payment ? payment.amountPaid : num(a.amountPaid);
   const actions = readActions(a.actions);
   // Prefer the ledger's own figure (actions.balanceDue, which came from the
   // balance-chase service) over subtracting two numbers that may not be the
   // two numbers: a completed visit can carry products the ticket total never
-  // knew about.
-  const due = actions.balanceDue > 0 ? actions.balanceDue : Math.max(0, num(a.amountToPay) - paid);
+  // knew about. Then the server's payment block, which knows a deposit from
+  // the whole price. The ticket's own figures only on an unpaid hold (its
+  // checkout asked for the deposit) and on an older backend.
+  // A session booked from her own package is asked for nothing (`amountToPay`
+  // 0), but the block does not know the package and answers UNPAID with the
+  // full price: that is not a debt.
+  const covered =
+    payment?.status === "UNPAID" && a.amountToPay != null && num(a.amountToPay) === 0 && num(a.amountPaid) === 0;
+  const stillAsked = Math.max(0, num(a.amountToPay) - paid);
+  const due =
+    actions.balanceDue > 0
+      ? actions.balanceDue
+      : payment && a.status !== "PENDING"
+        ? covered
+          ? 0
+          : payment.amountDue
+        : stillAsked;
 
   return {
     id: str(a.id) || id,
@@ -266,6 +309,8 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
     total,
     paid,
     due,
+    stillAsked,
+    payment,
     actions,
     policyText: str(a.policyText) || str((a.cancellationPolicy as Record<string, unknown> | undefined)?.policyText),
     bookingRef: str(a.bookingRef) || null,
@@ -453,14 +498,17 @@ function whereFact(m: BookingDetailModel): { label: string; valueHTML: string; m
   return { label: "Where", valueHTML: escapeHtml(m.venue || address), moreHTML: more };
 }
 
-/** Payment: what is owed (named for what the visit became), or paid in full, or nothing to pay. "" = no fact. */
+/**
+ * Payment: what is owed (named for what the visit became), what was given back, what was kept on a visit that did not
+ * happen, paid in full, or nothing to pay. null = no fact, or not certain. The words are the Customer App's.
+ */
 function paymentFact(m: BookingDetailModel): { label: string; valueHTML: string; moreHTML?: string; id?: string } | null {
   const vat = `<p class="cw-fine cw-bk-money__vat">Prices include VAT</p>`;
   const id = "cw-bk-money-title";
+  const row = (label: string, value: string, cls = "") =>
+    `<p class="cw-fine cw-bk-money__row${cls}"><span>${escapeHtml(label)}</span> <span ${M}>${escapeHtml(value)}</span></p>`;
   if (m.due > 0) {
     // A missed visit's fee is the whole story; the original ticket price beside it only invites the wrong sum.
-    const row = (label: string, value: string, cls = "") =>
-      `<p class="cw-fine cw-bk-money__row${cls}"><span>${escapeHtml(label)}</span> <span ${M}>${escapeHtml(value)}</span></p>`;
     const rows =
       m.status === "NO_SHOW"
         ? ""
@@ -472,15 +520,27 @@ function paymentFact(m: BookingDetailModel): { label: string; valueHTML: string;
       moreHTML: `<div class="cw-bk-money__chips">${partChipHTML(dueLabel(m.status), "due")}</div>` + rows + vat,
     };
   }
-  if (m.total > 0 || m.paid > 0) {
-    return {
-      label: "Payment",
-      id,
-      valueHTML: `<span class="cw-bk-money__paid-amount">${escapeHtml(eur(Math.max(m.paid, m.total)))}</span>`,
-      moreHTML: `<div class="cw-bk-money__chips">${partChipHTML("Paid in full", "ok")}</div>` + vat,
-    };
+  const settled = (amount: number, chip: string, tone: ChipTone, rows = "") => ({
+    label: "Payment",
+    id,
+    valueHTML: `<span class="cw-bk-money__paid-amount">${escapeHtml(eur(amount))}</span>`,
+    moreHTML: `<div class="cw-bk-money__chips">${partChipHTML(chip, tone)}</div>` + rows + vat,
+  });
+  const p = m.payment;
+  if (p && p.refunded > 0) {
+    return p.status === "REFUNDED"
+      ? settled(p.refunded, "Refunded", "neutral")
+      : settled(p.refunded, "Partly refunded", "neutral", m.paid > 0 ? row("Paid", eur(m.paid), " is-muted") : "");
   }
-  if (m.status === "CANCELLED") return null;
+  // Cancelled or missed with the money kept: what was paid, never the full price. A membership credit paid no money.
+  if (p?.status === "PAID_ON_CANCELLED" && m.paid > 0) return settled(m.paid, "Paid", "neutral");
+  // Without the server's word (an older backend) the ticket's figures decide, as before.
+  if (p ? p.status === "PAID" : m.total > 0 || m.paid > 0) return settled(Math.max(m.paid, m.total), "Paid in full", "ok");
+  // Silent on a visit that did not happen: after a missed one a fee can still be raised.
+  if (m.status === "CANCELLED" || (p && m.status === "NO_SHOW")) return null;
+  // The server counts one membership credit as paying for the whole visit, also for a treatment the desk added later.
+  // While the ticket still asks for money, neither "nothing" nor a figure is certain.
+  if (m.stillAsked > 0) return null;
   return { label: "Payment", id, valueHTML: `<span class="cw-bk-money__free">Nothing to pay for this visit.</span>` };
 }
 

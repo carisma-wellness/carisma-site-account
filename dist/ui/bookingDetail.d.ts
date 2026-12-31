@@ -18,6 +18,18 @@ export interface BookingActions {
     contact: string | null;
     reason: string | null;
 }
+/**
+ * The server's own word on this visit's money (backend appointmentPayment.ts), the block the Customer App shows.
+ * `amountToPay` on the ticket cannot stand in for it: on a deposit booking that is only the deposit, so "nothing left
+ * of amountToPay" read "Paid in full" on a visit with €79.20 still to pay.
+ */
+export interface BookingPayment {
+    /** PAID · DEPOSIT_PAID · PART_PAID · UNPAID · NO_PAYMENT_DUE · REFUNDED · PART_REFUNDED · PAID_ON_CANCELLED */
+    status: string;
+    amountPaid: number;
+    amountDue: number;
+    refunded: number;
+}
 export interface BookingServiceLine {
     /** The catalogue id. What /booking/slots qualifies its staff pool by. */
     serviceId: string | null;
@@ -46,6 +58,10 @@ export interface BookingDetailModel {
     total: number;
     paid: number;
     due: number;
+    /** What the ticket itself still asks for. It does not know credits, so it can be more than she really owes. */
+    stillAsked: number;
+    /** Null on an older backend: the page then falls back to the ticket's figures. */
+    payment: BookingPayment | null;
     actions: BookingActions;
     /** The brand's own policy sentence, verbatim from CarismaSoft. */
     policyText: string;
