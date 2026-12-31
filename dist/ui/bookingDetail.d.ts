@@ -58,6 +58,8 @@ export interface BookingDetailModel {
     total: number;
     paid: number;
     due: number;
+    /** What the ticket itself still asks for. It does not know credits, so it can be more than she really owes. */
+    stillAsked: number;
     /** Null on an older backend: the page then falls back to the ticket's figures. */
     payment: BookingPayment | null;
     actions: BookingActions;

@@ -87,6 +87,8 @@ export interface BookingDetailModel {
   total: number;
   paid: number;
   due: number;
+  /** What the ticket itself still asks for. It does not know credits, so it can be more than she really owes. */
+  stillAsked: number;
   /** Null on an older backend: the page then falls back to the ticket's figures. */
   payment: BookingPayment | null;
   actions: BookingActions;
@@ -226,6 +228,7 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
       total: 0,
       paid: 0,
       due: 0,
+      stillAsked: 0,
       payment: null,
       actions: NO_ACTIONS,
       policyText: "",
@@ -280,6 +283,7 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
   // full price: that is not a debt.
   const covered =
     payment?.status === "UNPAID" && a.amountToPay != null && num(a.amountToPay) === 0 && num(a.amountPaid) === 0;
+  const stillAsked = Math.max(0, num(a.amountToPay) - paid);
   const due =
     actions.balanceDue > 0
       ? actions.balanceDue
@@ -287,7 +291,7 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
         ? covered
           ? 0
           : payment.amountDue
-        : Math.max(0, num(a.amountToPay) - paid);
+        : stillAsked;
 
   return {
     id: str(a.id) || id,
@@ -305,6 +309,7 @@ export function buildBookingDetailModel(body: unknown, id: string): BookingDetai
     total,
     paid,
     due,
+    stillAsked,
     payment,
     actions,
     policyText: str(a.policyText) || str((a.cancellationPolicy as Record<string, unknown> | undefined)?.policyText),
@@ -495,7 +500,7 @@ function whereFact(m: BookingDetailModel): { label: string; valueHTML: string; m
 
 /**
  * Payment: what is owed (named for what the visit became), what was given back, what was kept on a visit that did not
- * happen, paid in full, or nothing to pay. null = no fact. The words are the Customer App's.
+ * happen, paid in full, or nothing to pay. null = no fact, or not certain. The words are the Customer App's.
  */
 function paymentFact(m: BookingDetailModel): { label: string; valueHTML: string; moreHTML?: string; id?: string } | null {
   const vat = `<p class="cw-fine cw-bk-money__vat">Prices include VAT</p>`;
@@ -533,6 +538,9 @@ function paymentFact(m: BookingDetailModel): { label: string; valueHTML: string;
   if (p ? p.status === "PAID" : m.total > 0 || m.paid > 0) return settled(Math.max(m.paid, m.total), "Paid in full", "ok");
   // Silent on a visit that did not happen: after a missed one a fee can still be raised.
   if (m.status === "CANCELLED" || (p && m.status === "NO_SHOW")) return null;
+  // The server counts one membership credit as paying for the whole visit, also for a treatment the desk added later.
+  // While the ticket still asks for money, neither "nothing" nor a figure is certain.
+  if (m.stillAsked > 0) return null;
   return { label: "Payment", id, valueHTML: `<span class="cw-bk-money__free">Nothing to pay for this visit.</span>` };
 }
 

@@ -78,12 +78,29 @@ test("cancelled or missed, the money kept: what was paid, not the full price", (
 });
 
 test("covered by a membership credit: nothing to pay", () => {
-  const payment = pay({ status: "NO_PAYMENT_DUE", amountPaid: 0, method: "MEMBERSHIP_CREDIT" });
-  for (const amountToPay of [0, 99]) {
-    const said = line({ amountToPay, amountPaid: 0, payment });
-    assert.match(said, /Nothing to pay for this visit\./);
-    assert.doesNotMatch(said, /€/);
-  }
+  const said = line({ amountToPay: 0, amountPaid: 0, payment: pay({ status: "NO_PAYMENT_DUE", amountPaid: 0, method: "MEMBERSHIP_CREDIT" }) });
+  assert.match(said, /Nothing to pay for this visit\./);
+  assert.doesNotMatch(said, /€/);
+});
+
+// One treatment paid with a membership credit, a second one added by the desk afterwards: the server's payment block
+// counts the credit as paying for both, while the ticket still asks for money. Two coming visits stood like this.
+const ONE_OF_TWO_COVERED = {
+  status: "CONFIRMED", totalAmount: 218, amountToPay: 218, amountPaid: 0,
+  services: [1, 2].map((n) => ({ serviceId: "s1", name: `Treatment ${n}`, durationMins: 55, price: 109 })),
+  payment: pay({ status: "NO_PAYMENT_DUE", amountPaid: 0, totalAmount: 218, method: "MEMBERSHIP_CREDIT", methods: [{ method: "MEMBERSHIP_CREDIT", amount: 218, roomNumber: null, at: "2026-12-31T06:10:08.268Z" }] }),
+};
+
+test("one credit, a second treatment added later: never Nothing to pay, never Paid in full, no invented figure", () => {
+  assert.equal(line(ONE_OF_TWO_COVERED), "");
+  assert.doesNotMatch(bookingDetailHTML(read(ONE_OF_TWO_COVERED), { now: NOW }), /Nothing to pay|Paid in full/);
+  assert.equal(line({ ...ONE_OF_TWO_COVERED, status: "COMPLETED", actions: PAST }), "");
+});
+
+test("CONTROL: the balance the server reports on that visit is still named, with its Pay button", () => {
+  const over = { ...ONE_OF_TWO_COVERED, status: "COMPLETED", actions: { ...PAST, canPayBalance: true, balanceDue: 109 } };
+  assert.match(line(over), /€109\.00/);
+  assert.equal(bookingPrimary(read(over)), "pay");
 });
 
 // A member's own "book a session" on a package she owns: the server asks for nothing (amountToPay 0) but its payment
