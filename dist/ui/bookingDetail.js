@@ -107,6 +107,15 @@ function clockMinutes(start, end) {
     const b = Date.parse(end);
     return Number.isFinite(a) && Number.isFinite(b) && b > a ? Math.round((b - a) / 60_000) : null;
 }
+function readPayment(raw) {
+    if (!raw || typeof raw !== "object")
+        return null;
+    const p = raw;
+    if (!str(p.status))
+        return null;
+    const refund = p.refund && typeof p.refund === "object" ? p.refund : {};
+    return { status: str(p.status), amountPaid: num(p.amountPaid), amountDue: num(p.amountDue), refunded: num(refund.amount) };
+}
 export function buildBookingDetailModel(body, id) {
     const inner = unwrapEnvelope(body);
     if (!inner || typeof inner !== "object") {
@@ -126,6 +135,7 @@ export function buildBookingDetailModel(body, id) {
             total: 0,
             paid: 0,
             due: 0,
+            payment: null,
             actions: NO_ACTIONS,
             policyText: "",
             bookingRef: null,
@@ -161,13 +171,20 @@ export function buildBookingDetailModel(body, id) {
         staffId: str(s.staffId) || null,
     }));
     const total = num(a.totalAmount);
-    const paid = num(a.amountPaid);
+    const payment = readPayment(a.payment);
+    const paid = payment ? payment.amountPaid : num(a.amountPaid);
     const actions = readActions(a.actions);
     // Prefer the ledger's own figure (actions.balanceDue, which came from the
     // balance-chase service) over subtracting two numbers that may not be the
     // two numbers: a completed visit can carry products the ticket total never
-    // knew about.
-    const due = actions.balanceDue > 0 ? actions.balanceDue : Math.max(0, num(a.amountToPay) - paid);
+    // knew about. Then the server's payment block, which knows a deposit from
+    // the whole price. The ticket's own figures only on an unpaid hold (its
+    // checkout asked for the deposit) and on an older backend.
+    const due = actions.balanceDue > 0
+        ? actions.balanceDue
+        : payment && a.status !== "PENDING"
+            ? payment.amountDue
+            : Math.max(0, num(a.amountToPay) - paid);
     return {
         id: str(a.id) || id,
         found: true,
@@ -184,6 +201,7 @@ export function buildBookingDetailModel(body, id) {
         total,
         paid,
         due,
+        payment,
         actions,
         policyText: str(a.policyText) || str(a.cancellationPolicy?.policyText),
         bookingRef: str(a.bookingRef) || null,
@@ -334,13 +352,16 @@ function whereFact(m) {
             : "");
     return { label: "Where", valueHTML: escapeHtml(m.venue || address), moreHTML: more };
 }
-/** Payment: what is owed (named for what the visit became), or paid in full, or nothing to pay. "" = no fact. */
+/**
+ * Payment: what is owed (named for what the visit became), what was given back, what was kept on a visit that did not
+ * happen, paid in full, or nothing to pay. null = no fact. The words are the Customer App's.
+ */
 function paymentFact(m) {
     const vat = `<p class="cw-fine cw-bk-money__vat">Prices include VAT</p>`;
     const id = "cw-bk-money-title";
+    const row = (label, value, cls = "") => `<p class="cw-fine cw-bk-money__row${cls}"><span>${escapeHtml(label)}</span> <span ${M}>${escapeHtml(value)}</span></p>`;
     if (m.due > 0) {
         // A missed visit's fee is the whole story; the original ticket price beside it only invites the wrong sum.
-        const row = (label, value, cls = "") => `<p class="cw-fine cw-bk-money__row${cls}"><span>${escapeHtml(label)}</span> <span ${M}>${escapeHtml(value)}</span></p>`;
         const rows = m.status === "NO_SHOW"
             ? ""
             : (m.total > 0 ? row("Treatment", eur(m.total)) : "") + (m.paid > 0 ? row("Paid", `− ${eur(m.paid)}`, " is-muted") : "");
@@ -351,14 +372,24 @@ function paymentFact(m) {
             moreHTML: `<div class="cw-bk-money__chips">${partChipHTML(dueLabel(m.status), "due")}</div>` + rows + vat,
         };
     }
-    if (m.total > 0 || m.paid > 0) {
-        return {
-            label: "Payment",
-            id,
-            valueHTML: `<span class="cw-bk-money__paid-amount">${escapeHtml(eur(Math.max(m.paid, m.total)))}</span>`,
-            moreHTML: `<div class="cw-bk-money__chips">${partChipHTML("Paid in full", "ok")}</div>` + vat,
-        };
+    const settled = (amount, chip, tone, rows = "") => ({
+        label: "Payment",
+        id,
+        valueHTML: `<span class="cw-bk-money__paid-amount">${escapeHtml(eur(amount))}</span>`,
+        moreHTML: `<div class="cw-bk-money__chips">${partChipHTML(chip, tone)}</div>` + rows + vat,
+    });
+    const p = m.payment;
+    if (p && p.refunded > 0) {
+        return p.status === "REFUNDED"
+            ? settled(p.refunded, "Refunded", "neutral")
+            : settled(p.refunded, "Partly refunded", "neutral", row("Paid", eur(m.paid), " is-muted"));
     }
+    // Cancelled or missed with the money kept: what was paid, never the full price.
+    if (p?.status === "PAID_ON_CANCELLED")
+        return settled(m.paid, "Paid", "neutral");
+    // Without the server's word (an older backend) the ticket's figures decide, as before.
+    if (p ? p.status === "PAID" : m.total > 0 || m.paid > 0)
+        return settled(Math.max(m.paid, m.total), "Paid in full", "ok");
     if (m.status === "CANCELLED")
         return null;
     return { label: "Payment", id, valueHTML: `<span class="cw-bk-money__free">Nothing to pay for this visit.</span>` };
